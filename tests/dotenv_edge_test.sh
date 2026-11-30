@@ -181,4 +181,33 @@ test_dotenv_restore_shell_set_variable() {
 }
 
 
+th_register_test test_dotenv_activate_twice
+test_dotenv_activate_twice() {
+    printf '%s\n' 'EDGE_TWICE=dotenv' > "$PIPENV_DOTENV_LOCATION"
+
+    cd -- "$TEST_ENVS_PIPENV/B" || fail "cd to env B"
+    pyvenv_activate || fail "pyvenv_activate in env B"
+    pyvenv_activate || fail "pyvenv_activate twice in env B"
+    assertEquals "dotenv value" "dotenv" "${EDGE_TWICE:-}"
+
+    pyvenv_deactivate || fail "pyvenv_deactivate in env B"
+    assertNull "dotenv value unloaded" "${EDGE_TWICE+x}"
+}
+
+
+th_register_test test_dotenv_activate_twice_symlink
+test_dotenv_activate_twice_symlink() {
+    # In a project behind a symbolic link, $VIRTUAL_ENV is a physical path
+    # and $PWD is a logical path.
+    ln -s -- "$TEST_ENVS_UV/B" "$SHUNIT_TMPDIR/uv_link" || fail "create link"
+
+    cd -- "$SHUNIT_TMPDIR/uv_link" || fail "cd to link to uv env B"
+    pyvenv_activate || fail "pyvenv_activate in link to uv env B"
+    pyvenv_activate || fail "pyvenv_activate twice in link to uv env B"
+
+    pyvenv_deactivate || fail "pyvenv_deactivate in link to uv env B"
+    rm -f -- "$SHUNIT_TMPDIR/uv_link"
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"

@@ -716,7 +716,16 @@ _pyvenv_activate_proj() {
         return 1
     fi
 
-    if [ -n "$VIRTUAL_ENV" ] && [ "$VIRTUAL_ENV" != "$pa_venv_dir_" ]; then
+    if [ -n "$VIRTUAL_ENV" ]; then
+        # Compare physical paths: the tools and the activate scripts do not
+        # agree on symbolic links in the path.
+        if [ "$(_pyvenv_activate_get_dir_abs_path "$VIRTUAL_ENV" 2>/dev/null)" \
+            = "$(_pyvenv_activate_get_dir_abs_path "$pa_venv_dir_")" ]; then
+            # The virtual environment is already active. Loading the dotenv
+            # file again would save its own values as the old values.
+            unset pa_proj_file_ pa_proj_type_ pa_venv_dir_
+            return 0
+        fi
         _pyvenv_activate_safe_echo "another virtual environment is already active" >&2
         unset pa_proj_file_ pa_proj_type_ pa_venv_dir_
         return 1

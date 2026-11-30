@@ -533,12 +533,11 @@ test_pyvenv_activate_uv() {
     assertEquals "uv run no op in env B with pyvenv_activate"\
         "$env_b_python_path" "$(th_get_python_path 'uv run')"
 
-    # XXX: uv works differently than other environment managers.
-    ## Using `pyvenv_activate` twice in the same environment has no effects and
-    ## should not fail.
-    #pyvenv_activate || fail "pyvenv_activate twice should not fail"
-    #assertEquals "pyvenv_activate twice no op "\
-    #    "$env_b_python_path" "$(th_get_python_path)"
+    # Using `pyvenv_activate` twice in the same environment has no effects and
+    # should not fail.
+    pyvenv_activate || fail "pyvenv_activate twice should not fail"
+    assertEquals "pyvenv_activate twice no op "\
+        "$env_b_python_path" "$(th_get_python_path)"
 
     # Deactivate env B
     pyvenv_deactivate || fail "pyvenv_deactivate env B"
