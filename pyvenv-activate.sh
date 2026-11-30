@@ -27,6 +27,23 @@ PYVENV_ACTIVATE_VENV_PATH_FILE_NAME=.pyvenv_venv_path
 # This feature is not available for 'uv'.
 PYVENV_ACTIVATE_TOP_LEVEL_ENV=0
 
+# Ask the user before the auto activation activates a project.
+# A project can run code when its virtual environment is activated: the
+# `activate` script, the dotenv file, `pipenv` and `poetry` commands.
+# So the auto activation asks before it activates a project that no list
+# contains.
+# Set it to '0' to activate each project without a question.
+# Default is '1'.
+: "${PYVENV_ACTIVATE_AUTO_PROMPT:=1}"
+
+# The file that lists the project directories that the auto activation
+# activates without a question, one absolute path per line.
+: "${PYVENV_ACTIVATE_ALLOWED_LIST:=${XDG_DATA_HOME:-$HOME/.local/share}/pyvenv-activate/allowed.list}"
+
+# The file that lists the project directories that the auto activation never
+# activates, one absolute path per line.
+: "${PYVENV_ACTIVATE_DISALLOWED_LIST:=${XDG_DATA_HOME:-$HOME/.local/share}/pyvenv-activate/disallowed.list}"
+
 # {{{ Helpers
 
 # Safe version of echo by using printf.
@@ -764,6 +781,182 @@ pyvenv_reactivate() {
 
 # }}}
 # {{{ Pyvenv auto activate
+# {{{ Authorization
+
+# Add a project directory to a list file.
+#
+# Args:
+#   proj_dir:  string: The absolute path to the project directory.
+#   list_file: string: The path to the list file.
+#
+# Returns:
+#   0 on success, 1 on error.
+_pyvenv_auto_activate_add_to_list() {
+    case "$1" in
+        *"
+"*)
+            # A list holds one path per line. A newline in the path would
+            # add a line for another directory.
+            _pyvenv_activate_safe_echo "unable to add a path with a newline to '$2'" >&2
+            return 1
+            ;;
+    esac
+
+    if ! mkdir -p -- "${2%/*}" \
+    || ! _pyvenv_activate_safe_echo "$1" >> "$2"; then
+        _pyvenv_activate_safe_echo "unable to add '$1' to '$2'" >&2
+        return 1
+    fi
+    return 0
+}
+
+# Ask the user if the auto activation can activate a project.
+#
+# The answer is read from the standard input. If the input is closed, the
+# answer is no.
+#
+# Args:
+#   proj_dir:  string: The absolute path to the project directory.
+#   proj_type: string: The type of the project.
+#   use_lists: string: '1' to offer the answers "always" and "never", which
+#                      add the project directory to a list. '0' to offer
+#                      only "yes" and "no".
+#
+# Returns:
+#   0 if the user allows the activation, 1 otherwise.
+_pyvenv_auto_activate_ask() {
+    if [ "$3" = 1 ]; then
+        pa_choices_='[y]es/[N]o/[a]lways/n[e]ver'
+    else
+        pa_choices_='[y]es/[N]o'
+    fi
+    printf "pyvenv-activate: found %s project '%s'. Activate its virtual environment? (%s) " \
+        "$2" "$1" "$pa_choices_" >&2
+    unset pa_choices_
+
+    if ! IFS= read -r pa_reply_; then
+        # Terminate the line of the question.
+        printf '\n' >&2
+        pa_reply_=
+    fi
+
+    set -- "$1" "$2" "$3" "$pa_reply_"
+    unset pa_reply_
+
+    if [ "$3" != 1 ]; then
+        case "$4" in
+            [yY]|[yY][eE][sS]) return 0 ;;
+            *) return 1 ;;
+        esac
+    fi
+
+    case "$4" in
+        [yY]|[yY][eE][sS])
+            return 0
+            ;;
+        [aA]|[aA][lL][wW][aA][yY][sS])
+            _pyvenv_auto_activate_add_to_list "$1" \
+                "$PYVENV_ACTIVATE_ALLOWED_LIST"
+            return 0
+            ;;
+        [eE]|[nN][eE][vV][eE][rR])
+            _pyvenv_auto_activate_add_to_list "$1" \
+                "$PYVENV_ACTIVATE_DISALLOWED_LIST"
+            return 1
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+# Check if the auto activation can activate a project.
+#
+# The disallowed list has priority over the allowed list. If no list
+# contains the project directory, ask the user.
+#
+# The answer stays valid until the shell leaves the project. Thus, in prompt
+# mode, the question is not asked again on each prompt.
+#
+# If no list contains the project, and the standard input, output or error
+# is not a terminal, refuse without a question. The tests set
+# `_PYVENV_AUTO_ACTIVATE_ASK_WITHOUT_TTY` to ask anyway.
+#
+# Args:
+#   proj_file: string: The path to the project file.
+#   proj_type: string: The type of the project.
+#
+# Returns:
+#   0 if the activation is allowed, 1 otherwise.
+_pyvenv_auto_activate_is_allowed() {
+    if [ "$PYVENV_ACTIVATE_AUTO_PROMPT" = 0 ]; then
+        return 0
+    fi
+
+    if [ "$1" = "$_PYVENV_AUTO_ACTIVATE_ASKED_PROJ_FILE" ]; then
+        return "$_PYVENV_AUTO_ACTIVATE_ASKED_ANSWER"
+    fi
+
+    pa_proj_dir_="${1%/*}"
+    if [ "$pa_proj_dir_" = "$1" ]; then
+        # The project file is a relative path without a directory.
+        pa_proj_dir_=.
+    fi
+
+    # The lists contain physical paths, so that a symbolic link to a project
+    # does not bypass the disallowed list.
+    # Command substitution strips the trailing newlines of the path. Print a
+    # marker after the path to keep them, so that the newline check below
+    # sees them. Unset CDPATH, so that cd does not resolve a relative path in
+    # another directory.
+    if ! pa_proj_dir_="$(unset CDPATH; _pyvenv_activate_builtin_cd -P -- \
+        "${pa_proj_dir_:-/}" && pwd -P && echo x)"; then
+        unset pa_proj_dir_
+        return 1
+    fi
+    # Remove the marker, then the newline that pwd(1) prints.
+    pa_proj_dir_="${pa_proj_dir_%x}"
+    pa_proj_dir_="${pa_proj_dir_%?}"
+
+    # grep(1) reads each line of a pattern as a separate pattern. So a path
+    # with a newline can match the line of another directory in a list.
+    case "$pa_proj_dir_" in
+        *"
+"*) pa_use_lists_=0 ;;
+        *) pa_use_lists_=1 ;;
+    esac
+
+    if [ "$pa_use_lists_" = 1 ] \
+    && grep -Fxq -- "$pa_proj_dir_" "$PYVENV_ACTIVATE_DISALLOWED_LIST" \
+        2>/dev/null; then
+        _PYVENV_AUTO_ACTIVATE_ASKED_ANSWER=1
+    elif [ "$pa_use_lists_" = 1 ] \
+    && grep -Fxq -- "$pa_proj_dir_" "$PYVENV_ACTIVATE_ALLOWED_LIST" \
+        2>/dev/null; then
+        _PYVENV_AUTO_ACTIVATE_ASKED_ANSWER=0
+    elif { ! [ -t 0 ] || ! [ -t 1 ] || ! [ -t 2 ]; } \
+    && [ -z "$_PYVENV_AUTO_ACTIVATE_ASK_WITHOUT_TTY" ]; then
+        # No terminal to ask the user. In a loop that reads its input, the
+        # input belongs to another command. In `$(cd dir)`, the input is
+        # the terminal but the output is not, and the answer would be lost
+        # with the subshell. In `cd dir 2>/dev/null`, the user would not see
+        # the question on the standard error. Refuse without reading the
+        # input, and keep no answer, so that the question comes at the next
+        # check in a terminal.
+        unset pa_proj_dir_ pa_use_lists_
+        return 1
+    elif _pyvenv_auto_activate_ask "$pa_proj_dir_" "$2" "$pa_use_lists_"; then
+        _PYVENV_AUTO_ACTIVATE_ASKED_ANSWER=0
+    else
+        _PYVENV_AUTO_ACTIVATE_ASKED_ANSWER=1
+    fi
+    _PYVENV_AUTO_ACTIVATE_ASKED_PROJ_FILE="$1"
+
+    unset pa_proj_dir_ pa_use_lists_
+    return "$_PYVENV_AUTO_ACTIVATE_ASKED_ANSWER"
+}
+
+# }}}
 # {{{ Check project
 
 # Function to be run on prompt or when the current directory is changed to
@@ -777,6 +970,13 @@ pyvenv_auto_activate_check_proj() {
     pa_proj_type_="${pa_proj_%%:*}"
     unset pa_proj_
 
+    if [ "$pa_proj_file_" != "$_PYVENV_AUTO_ACTIVATE_ASKED_PROJ_FILE" ]; then
+        # Forget the answer of the user when we leave the project, so that
+        # the question is asked again when we come back.
+        unset _PYVENV_AUTO_ACTIVATE_ASKED_PROJ_FILE \
+            _PYVENV_AUTO_ACTIVATE_ASKED_ANSWER
+    fi
+
     if [ -n "$_PYVENV_AUTO_ACTIVATE_PROJ_FILE" ] \
     && [ "$pa_proj_file_" != "$_PYVENV_AUTO_ACTIVATE_PROJ_FILE" ]; then
         # Deactivate the virtual environment if we have left the project
@@ -785,9 +985,12 @@ pyvenv_auto_activate_check_proj() {
         unset _PYVENV_AUTO_ACTIVATE_PROJ_FILE
     fi
 
+    # Ask before getting the virtual environment directory, because `pipenv`
+    # and `poetry` read the files of the project.
     if [ -n "$pa_proj_file_" ] && [ -n "$pa_proj_type_" ] \
     && [ "$pa_proj_file_" != "$_PYVENV_AUTO_ACTIVATE_PROJ_FILE" ] \
-    && [ -z "$VIRTUAL_ENV" ]; then
+    && [ -z "$VIRTUAL_ENV" ] \
+    && _pyvenv_auto_activate_is_allowed "$pa_proj_file_" "$pa_proj_type_"; then
         pa_venv_dir_="$(_pyvenv_activate_get_venv_dir \
             "$pa_proj_file_" "$pa_proj_type_" 2>/dev/null)"
 

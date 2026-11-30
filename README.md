@@ -36,6 +36,7 @@ Of course, in order to load the different environments,
 * [Usage](#usage)
     * [Manually](#manually)
     * [Automatically](#automatically)
+        * [Authorization](#authorization)
         * [Mode](#mode)
 * [Setup venv path file](#setup-venv-path-file)
 * [Pipenv activate](#pipenv-activate)
@@ -223,6 +224,7 @@ It is possible to disable this mechanism by calling
 Example:
 ```console
 pauss@home: envs$ . ~/dev/pyvenv-activate/pyvenv-activate.sh
+pauss@home: envs$ PYVENV_ACTIVATE_AUTO_PROMPT=0
 pauss@home: envs$ pyvenv_auto_activate_enable
 pauss@home: envs$ python --version
 Python 2.7.18rc1
@@ -260,6 +262,34 @@ pauss@home: envs$ echo $VAR_A
 
 pauss@home: envs$
 ```
+
+#### Authorization
+
+Activating a virtual environment can run code from the project: the `activate` script, the `.env` file, and the `pipenv` and `poetry` commands. So the automatic activation asks you before it activates a project. Answer yes only for a project that you trust: as with the `dotenv` plugin, an activated project can run any command in your shell.
+
+```console
+pauss@home: envs$ cd A
+pyvenv-activate: found pipenv project '/home/pauss/envs/A'. Activate its virtual environment? ([y]es/[N]o/[a]lways/n[e]ver) a
+(A) pauss@home: envs/A$
+```
+
+The answers are:
+* `y`: Activate the project once.
+* `n`, or an empty answer: Do not activate the project. This is the default.
+* `a`: Activate the project, and add its directory to the allowed list. The next time, the project is activated without a question.
+* `e`: Do not activate the project, and add its directory to the disallowed list. The next time, the project is not activated and no question is asked.
+
+The answer stays valid until you leave the project. When you come back, the question is asked again, unless the directory is in a list.
+
+If the standard input, output or error is not a terminal, as in `$(cd dir)` or `cd dir 2>/dev/null`, a project that no list contains is not activated, and no question is asked.
+
+The lists are plain text files with one absolute physical path per line. If a directory is in both lists, the disallowed list wins. You can edit the lists to allow or disallow a directory manually. These variables set the files:
+* `PYVENV_ACTIVATE_ALLOWED_LIST`: Default is `${XDG_DATA_HOME:-$HOME/.local/share}/pyvenv-activate/allowed.list`.
+* `PYVENV_ACTIVATE_DISALLOWED_LIST`: Default is `${XDG_DATA_HOME:-$HOME/.local/share}/pyvenv-activate/disallowed.list`.
+
+To activate each project without a question, set `PYVENV_ACTIVATE_AUTO_PROMPT=0`.
+
+The manual functions `pyvenv_activate` and `pyvenv_reactivate` never ask.
 
 #### Mode
 

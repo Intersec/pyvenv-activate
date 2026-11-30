@@ -1,5 +1,9 @@
 # Change log
 
+## [Unreleased]
+
+- The automatic activation asks before it activates a project, like the `dotenv` plugin of oh-my-zsh. The answers can be stored in an allowed list and a disallowed list. Set `PYVENV_ACTIVATE_AUTO_PROMPT=0` to get the previous behavior.
+
 ## [3.0] - 2025-05-09
 
 - Support `uv` package manager.

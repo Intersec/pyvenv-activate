@@ -95,6 +95,10 @@ export POETRY_VIRTUALENVS_IN_PROJECT=1
 # Use default venv UV directory
 unset UV_PROJECT_ENVIRONMENT
 
+# Activate each project without a question. The tests of the question set it
+# back to '1'.
+export PYVENV_ACTIVATE_AUTO_PROMPT=0
+
 th_setup_envs_tmpdir() {
     echo "Setting up environments temporary directory '$TEST_ENVS_TMPDIR'" >&2
 
@@ -234,6 +238,10 @@ th_oneTimeSetUp() {
     TEST_ENVS_VENV="$TEST_ENVS_TMPDIR/venv"
 
     HOST_PYTHON_PATH="$(th_get_python_path '')"
+
+    # Never touch the lists of the user.
+    PYVENV_ACTIVATE_ALLOWED_LIST="$SHUNIT_TMPDIR/lists/allowed.list"
+    PYVENV_ACTIVATE_DISALLOWED_LIST="$SHUNIT_TMPDIR/lists/disallowed.list"
     return 0
 }
 oneTimeSetUp() {
