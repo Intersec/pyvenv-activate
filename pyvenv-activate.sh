@@ -1454,7 +1454,9 @@ pyvenv_setup_venv_file_path() {
 
     pa_venv_file_="$pa_proj_path_/$PYVENV_ACTIVATE_VENV_PATH_FILE_NAME"
 
-    if [ -r "$pa_venv_file_" ]; then
+    # `-e` is false for a dangling symbolic link, but the write would follow
+    # it and create its target.
+    if [ -e "$pa_venv_file_" ] || [ -L "$pa_venv_file_" ]; then
         _pyvenv_activate_safe_echo \
             "'$pa_venv_file_' is already present, remove it before" \
             "calling pyvenv_setup_venv_file_path() again" >&2
@@ -1462,8 +1464,9 @@ pyvenv_setup_venv_file_path() {
         return 1
     fi
 
-    # Write venv file path with right perms.
-    if ! _pyvenv_activate_safe_echo "$pa_venv_path_" > "$pa_venv_file_" \
+    # Write venv file path with right perms. Another process can create the
+    # file after the check above, so do not overwrite an existing file.
+    if ! ( set -C; _pyvenv_activate_safe_echo "$pa_venv_path_" > "$pa_venv_file_" ) \
     || ! chmod 400 "$pa_venv_file_"; then
         unset pa_venv_path_ pa_proj_path_ pa_venv_file_
         return 1

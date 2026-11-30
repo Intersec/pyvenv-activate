@@ -108,6 +108,22 @@ test_venv_setup_outside_project() {
 }
 
 
+th_register_test test_venv_setup_dangling_link
+test_venv_setup_dangling_link() {
+    rm -f -- "$TEST_ENVS_B_SETUP_FILE"
+    ln -s -- "$SHUNIT_TMPDIR/link_target" "$TEST_ENVS_B_SETUP_FILE" \
+        || fail "create dangling link"
+
+    pyvenv_setup_venv_file_path "$TEST_ENVS_VENV/B/.pyvenv_venv" \
+        "$TEST_ENVS_VENV/B" 2>/dev/null \
+        && fail "setup over a dangling link should fail"
+    assertFalse "link target not created" \
+        "[ -e '$SHUNIT_TMPDIR/link_target' ]"
+
+    rm -f -- "$TEST_ENVS_B_SETUP_FILE" "$SHUNIT_TMPDIR/link_target"
+}
+
+
 th_register_test test_venv_setup_file_activate_perms
 test_venv_setup_file_activate_perms() {
     # Create setup file in env B
