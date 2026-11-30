@@ -332,9 +332,16 @@ EOF
 
         # The key goes into `eval`. The Python script already skips invalid
         # names, so this check is a second barrier.
+        # This loop runs in the shell of the user, so a key can also replace
+        # a variable of the loop, such as the Python executable. Skip the
+        # names of the helper variables and of the global variables.
         case "$pa_dotenv_key_" in
             ''|[0-9]*|*[!A-Za-z0-9_]*)
                 _pyvenv_activate_safe_echo "skip invalid variable name '$pa_dotenv_key_'" >&2
+                continue
+                ;;
+            pa_*_|_PYVENV_*)
+                _pyvenv_activate_safe_echo "skip reserved variable name '$pa_dotenv_key_'" >&2
                 continue
                 ;;
         esac
