@@ -1383,7 +1383,10 @@ pyvenv_auto_activate_disable() {
     else
         _pyvenv_auto_activate_disable_redefine_cd || return 1
     fi
-    unset _PYVENV_AUTO_ACTIVATE_ENABLED
+    # Forget the project and the answer. A later enable must not deactivate
+    # an environment that the user activated after the disable.
+    unset _PYVENV_AUTO_ACTIVATE_ENABLED _PYVENV_AUTO_ACTIVATE_PROJ_FILE \
+        _PYVENV_AUTO_ACTIVATE_ASKED_PROJ_FILE _PYVENV_AUTO_ACTIVATE_ASKED_ANSWER
 }
 
 # }}}

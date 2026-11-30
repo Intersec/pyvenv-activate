@@ -111,4 +111,18 @@ test_deactivate_without_function() {
 }
 
 
+th_register_test test_disable_forgets_project
+test_disable_forgets_project() {
+    th_auto_activate_check_proj_enable
+    cd -- "$TEST_ENVS_UV/A" || fail "cd to env A"
+    pyvenv_auto_activate_check_proj || fail "check env A"
+    assertNotNull "project marked" "${_PYVENV_AUTO_ACTIVATE_PROJ_FILE:-}"
+
+    pyvenv_auto_activate_disable || fail "disable auto activate"
+    assertNull "project forgotten" "${_PYVENV_AUTO_ACTIVATE_PROJ_FILE:-}"
+
+    pyvenv_deactivate || fail "pyvenv_deactivate in env A"
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"
