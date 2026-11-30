@@ -238,6 +238,29 @@ EOF
 }
 
 
+th_register_test test_dotenv_python_error
+test_dotenv_python_error() {
+    # If the dotenv script fails after it printed a variable, the activation
+    # must fail and undo its changes. Pipenv itself fails first on most
+    # broken files, so a stub replaces the script. The subshell keeps the
+    # stub out of the other tests.
+    printf '%s\n' 'EDGE_A=1' > "$PIPENV_DOTENV_LOCATION"
+    result="$(
+        # shellcheck disable=SC2329
+        _pyvenv_activate_get_dotenv_variables() {
+            echo "EDGE_A MQ=="
+            return 1
+        }
+        cd -- "$TEST_ENVS_PIPENV/B" || exit 1
+        pyvenv_activate 2>/dev/null
+        echo "status=$? venv=${VIRTUAL_ENV:-} a=${EDGE_A-unset}"
+        set | grep -E '^pa_[a-z_]*_=' | cut -d= -f1
+    )"
+    assertEquals "activation failed and undone" \
+        "status=1 venv= a=unset" "$result"
+}
+
+
 th_register_test test_activate_script_failure
 test_activate_script_failure() {
     # If the activate script fails, the activation must undo what the script

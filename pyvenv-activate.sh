@@ -330,6 +330,16 @@ _pyvenv_activate_pipenv_load_dotenv() {
         return 1
     fi
 
+    # Read the output before the loop. In a here-document, the shell would
+    # drop the exit status of the script, and a Python error, such as an
+    # invalid UTF-8 byte in the file, would load nothing without an error.
+    if ! pa_dotenv_out_="$(_pyvenv_activate_get_dotenv_variables \
+        "$pa_python_exec_" "$pa_dotenv_file_")"; then
+        _pyvenv_activate_safe_echo "unable to read '$pa_dotenv_file_'" >&2
+        unset pa_dotenv_file_ pa_python_exec_ pa_dotenv_out_
+        return 1
+    fi
+
     # The global lists grow with each variable that changes. So if a step
     # fails, _pyvenv_deactivate_pipenv_unload_dotenv() can undo the variables
     # already set.
@@ -434,10 +444,10 @@ ${pa_dotenv_key_}"
 
         unset pa_existing_val_ pa_existing_kind_ pa_existing_line_
     done <<EOF
-$(_pyvenv_activate_get_dotenv_variables "$pa_python_exec_" "$pa_dotenv_file_")
+$pa_dotenv_out_
 EOF
 
-    unset pa_dotenv_file_ pa_python_exec_ pa_dotenv_line_ \
+    unset pa_dotenv_file_ pa_python_exec_ pa_dotenv_out_ pa_dotenv_line_ \
         pa_dotenv_key_ pa_dotenv_value_ pa_existing_val_ pa_existing_kind_ \
         pa_existing_line_
 
