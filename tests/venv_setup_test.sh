@@ -79,6 +79,35 @@ test_venv_setup_cdpath() {
 }
 
 
+th_register_test test_venv_setup_outside_project
+test_venv_setup_outside_project() {
+    # "$SHUNIT_TMPDIR/proj" is a prefix of "$SHUNIT_TMPDIR/proj2", but
+    # "$SHUNIT_TMPDIR/proj2" is not in the project.
+    mkdir -p -- "$SHUNIT_TMPDIR/proj" "$SHUNIT_TMPDIR/proj2" \
+        || fail "create directories"
+
+    th_activate_venv "$TEST_ENVS_VENV/B" || fail "activate env B"
+    _PYVENV_AUTO_ACTIVATE_ENABLED=1
+    unset _PYVENV_AUTO_ACTIVATE_PROJ_FILE
+
+    cd -- "$SHUNIT_TMPDIR/proj2" || fail "cd to proj2"
+    pyvenv_setup_venv_file_path "$TEST_ENVS_VENV/B/.pyvenv_venv" \
+        "$SHUNIT_TMPDIR/proj" || fail "setup in proj"
+    assertNull "proj2 not marked as in the project" \
+        "${_PYVENV_AUTO_ACTIVATE_PROJ_FILE:-}"
+
+    cd -- "$SHUNIT_TMPDIR/proj" || fail "cd to proj"
+    rm -f -- "$SHUNIT_TMPDIR/proj/$PYVENV_ACTIVATE_VENV_PATH_FILE_NAME"
+    pyvenv_setup_venv_file_path "$TEST_ENVS_VENV/B/.pyvenv_venv" \
+        "$SHUNIT_TMPDIR/proj" || fail "setup in proj"
+    assertNotNull "proj marked as in the project" \
+        "${_PYVENV_AUTO_ACTIVATE_PROJ_FILE:-}"
+
+    unset _PYVENV_AUTO_ACTIVATE_ENABLED _PYVENV_AUTO_ACTIVATE_PROJ_FILE
+    rm -rf -- "$SHUNIT_TMPDIR/proj" "$SHUNIT_TMPDIR/proj2"
+}
+
+
 th_register_test test_venv_setup_file_activate_perms
 test_venv_setup_file_activate_perms() {
     # Create setup file in env B

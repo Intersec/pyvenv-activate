@@ -1471,12 +1471,15 @@ pyvenv_setup_venv_file_path() {
 
     # Set auto activate if it is enabled, there is a virtual env activated and
     # if we are in the project.
+    # Compare with a trailing "/", so that the project "/a/b" does not
+    # contain "/a/bc".
     pa_abs_pwd_="$(_pyvenv_activate_get_dir_abs_path "$PWD")"
-    # shellcheck disable=SC2295
-    if [ -n "$VIRTUAL_ENV" ] && \
-        [ -n "$_PYVENV_AUTO_ACTIVATE_ENABLED" ] && \
-        [ "${pa_abs_pwd_##"$pa_proj_path_"}" != "$pa_abs_pwd_" ]; then
-        export _PYVENV_AUTO_ACTIVATE_PROJ_FILE="$pa_venv_file_"
+    if [ -n "$VIRTUAL_ENV" ] && [ -n "$_PYVENV_AUTO_ACTIVATE_ENABLED" ]; then
+        case "$pa_abs_pwd_/" in
+            "${pa_proj_path_%/}"/*)
+                export _PYVENV_AUTO_ACTIVATE_PROJ_FILE="$pa_venv_file_"
+                ;;
+        esac
     fi
 
     unset pa_venv_path_ pa_proj_path_ pa_venv_file_ pa_abs_pwd_
