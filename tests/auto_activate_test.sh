@@ -45,4 +45,35 @@ test_redefine_cd_status() {
 }
 
 
+th_register_auto_activate_tests test_auto_activate_venv_created_later
+test_auto_activate_venv_created_later() {
+    enable_cmd="$1"
+    disable_cmd="$2"
+    cd_cmd="$3"
+
+    proj="$SHUNIT_TMPDIR/later"
+    mkdir -p -- "$proj/sub" || fail "create directories"
+    touch -- "$proj/uv.lock" || fail "create uv.lock"
+
+    $enable_cmd || fail "enable auto activate"
+
+    # No virtual environment yet.
+    $cd_cmd -- "$proj" 2>/dev/null || fail "cd to project"
+    assertNull "no virtual environment yet" "${VIRTUAL_ENV:-}"
+
+    # Create the virtual environment, as `uv sync` does.
+    ln -s -- "$TEST_ENVS_UV/A/.venv" "$proj/.venv" || fail "create .venv"
+    $cd_cmd -- "$proj/sub" 2>/dev/null || fail "cd to project/sub"
+    assertEquals "virtual environment active after creation" \
+        "$(_pyvenv_activate_get_dir_abs_path "$TEST_ENVS_UV/A/.venv")" \
+        "$(_pyvenv_activate_get_dir_abs_path "${VIRTUAL_ENV:-/}")"
+
+    $cd_cmd -- "$TEST_ENVS_TMPDIR" || fail "cd to envs tmpdir"
+    assertNull "virtual environment inactive after leaving" "${VIRTUAL_ENV:-}"
+
+    $disable_cmd || fail "disable auto activate"
+    rm -rf -- "$proj"
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"

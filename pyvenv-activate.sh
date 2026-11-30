@@ -1114,7 +1114,14 @@ pyvenv_auto_activate_check_proj() {
         pa_venv_dir_="$(_pyvenv_activate_get_venv_dir \
             "$pa_proj_file_" "$pa_proj_type_" 2>/dev/null)"
 
-        if [ -n "$pa_venv_dir_" ]; then
+        # For uv projects, we get the path even if the virtual environment
+        # does not exist yet, for example before `uv sync`. Wait until it
+        # exists: _PYVENV_AUTO_ACTIVATE_PROJ_FILE below marks the project as
+        # done. A venv project keeps its error: its path file names a
+        # directory that must exist.
+        if [ -n "$pa_venv_dir_" ] \
+        && { [ "$pa_proj_type_" != uv ] \
+            || [ -f "$pa_venv_dir_/bin/activate" ]; }; then
             # Activate the virtual environment if we have entered a new pipenv
             # directory and that no virtual environment has been activated
             # before.
