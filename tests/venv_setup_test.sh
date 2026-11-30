@@ -60,6 +60,25 @@ test_venv_setup_func() {
 }
 
 
+th_register_test test_venv_setup_cdpath
+test_venv_setup_cdpath() {
+    rm -f -- "$TEST_ENVS_B_SETUP_FILE"
+
+    # With CDPATH, cd resolves ".pyvenv_venv" in env A and prints the path.
+    # The setup must still use the virtual environment of env B.
+    cd -- "$TEST_ENVS_VENV/B" || fail "cd to env B"
+    CDPATH="$TEST_ENVS_VENV/A"
+    pyvenv_setup_venv_file_path ".pyvenv_venv" "." \
+        || fail "unable to create setup file in env B with CDPATH"
+    unset CDPATH
+    assertEquals "setup file in env B with CDPATH" \
+        "$(_pyvenv_activate_get_dir_abs_path "$TEST_ENVS_VENV/B/.pyvenv_venv")" \
+        "$(cat "$TEST_ENVS_B_SETUP_FILE")"
+
+    rm -f -- "$TEST_ENVS_B_SETUP_FILE"
+}
+
+
 th_register_test test_venv_setup_file_activate_perms
 test_venv_setup_file_activate_perms() {
     # Create setup file in env B

@@ -76,8 +76,13 @@ else
 fi
 
 # Get normalized absolute path of given directory.
+#
+# The internal calls to cd unset CDPATH. With CDPATH, cd can resolve a
+# relative path in another directory, and it prints the new directory on
+# the standard output.
 _pyvenv_activate_get_dir_abs_path() {
     (
+        unset CDPATH
         _pyvenv_activate_builtin_cd -P -- "$1" && pwd -P
     )
 }
@@ -544,8 +549,8 @@ _pyvenv_activate_get_venv_dir() {
             # Change directory to proj file directory to get the correct
             # environment path
             if ! (
-                    unset VIRTUAL_ENV;
-                    _pyvenv_activate_builtin_cd "$pa_proj_dir_" && \
+                    unset VIRTUAL_ENV CDPATH;
+                    _pyvenv_activate_builtin_cd -- "$pa_proj_dir_" && \
                     pipenv --venv
             ); then
                 unset pa_proj_file_ pa_proj_type_
@@ -557,8 +562,8 @@ _pyvenv_activate_get_venv_dir() {
             # Change directory to proj file directory to get the correct
             # environment path
             if ! (
-                    unset VIRTUAL_ENV;
-                    _pyvenv_activate_builtin_cd "$pa_proj_dir_" && \
+                    unset VIRTUAL_ENV CDPATH;
+                    _pyvenv_activate_builtin_cd -- "$pa_proj_dir_" && \
                     poetry env info -p
             ); then
                 unset pa_proj_file_ pa_proj_type_
