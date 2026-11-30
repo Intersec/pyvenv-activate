@@ -370,9 +370,12 @@ EOF
             pa_existing_val_="$(_pyvenv_activate_pipenv_dotenv_encode_value \
                 "$pa_python_exec_" "$pa_existing_val_")" || return 1
 
-            # Get type of exising variable, if it is exported or not.
-            # shellcheck disable=SC2039
-            if export -p | grep -q "$pa_dotenv_key_="; then
+            # Get type of existing variable, if it is exported or not.
+            # `ENVIRON` of awk holds only the exported variables. A child
+            # shell would also see the variables that it sets itself, such
+            # as `PS4` or `OPTIND`.
+            if awk 'BEGIN { exit !(ARGV[1] in ENVIRON) }' "$pa_dotenv_key_"
+            then
                 pa_existing_kind_='e'
             else
                 pa_existing_kind_='v'

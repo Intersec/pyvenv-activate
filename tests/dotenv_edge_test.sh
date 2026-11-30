@@ -137,4 +137,48 @@ test_dotenv_trailing_newline() {
 }
 
 
+th_register_test test_dotenv_restore_export_state
+test_dotenv_restore_export_state() {
+    # EDGE_FOO is a shell variable. Exported variables whose name or value
+    # contains "EDGE_FOO=" must not make it exported.
+    EDGE_FOO=shell
+    export MY_EDGE_FOO=exported
+    export EDGE_VALUE="x
+EDGE_FOO=y"
+    printf '%s\n' 'EDGE_FOO=dotenv' > "$PIPENV_DOTENV_LOCATION"
+
+    cd -- "$TEST_ENVS_PIPENV/B" || fail "cd to env B"
+    pyvenv_activate || fail "pyvenv_activate in env B"
+    assertEquals "dotenv value" "dotenv" "$EDGE_FOO"
+    pyvenv_deactivate || fail "pyvenv_deactivate in env B"
+
+    assertEquals "old value restored" "shell" "$EDGE_FOO"
+    assertNull "restored variable not exported" \
+        "$(sh -c 'printf %s "${EDGE_FOO:-}"')"
+    unset EDGE_FOO MY_EDGE_FOO EDGE_VALUE
+}
+
+
+th_register_test test_dotenv_restore_shell_set_variable
+test_dotenv_restore_shell_set_variable() {
+    # A shell sets PS4 itself, also when it is not in its environment. The
+    # loader must save PS4 as a shell variable. dash cannot remove the
+    # export flag of PS4 after the activation, so check the saved state.
+    unset PS4
+    PS4='mine '
+    printf '%s\n' 'PS4=dotenv' > "$PIPENV_DOTENV_LOCATION"
+
+    cd -- "$TEST_ENVS_PIPENV/B" || fail "cd to env B"
+    pyvenv_activate || fail "pyvenv_activate in env B"
+    assertEquals "saved as a shell variable" "v PS4" \
+        "$(printf '%s\n' "$_PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS" \
+            | cut -d' ' -f1,2)"
+    pyvenv_deactivate || fail "pyvenv_deactivate in env B"
+
+    assertEquals "old value restored" "mine " "$PS4"
+    unset PS4
+    PS4='+ '
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"
