@@ -125,4 +125,19 @@ test_disable_forgets_project() {
 }
 
 
+th_register_test test_enable_in_project
+test_enable_in_project() {
+    # A shell that starts in a project activates it when the auto
+    # activation is enabled, also in chpwd mode.
+    cd -- "$TEST_ENVS_UV/A" || fail "cd to env A"
+    pyvenv_auto_activate_enable chpwd || fail "enable auto activate"
+    assertEquals "env A active after enable" \
+        "$(_pyvenv_activate_get_dir_abs_path "$TEST_ENVS_UV/A/.venv")" \
+        "$(_pyvenv_activate_get_dir_abs_path "${VIRTUAL_ENV:-/}")"
+
+    pyvenv_auto_activate_disable || fail "disable auto activate"
+    pyvenv_deactivate || fail "pyvenv_deactivate env A"
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"

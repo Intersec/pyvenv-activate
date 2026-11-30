@@ -1327,6 +1327,11 @@ pyvenv_auto_activate_enable() {
 
     _PYVENV_AUTO_ACTIVATE_ENABLED=1
 
+    # The chpwd hook and the redefined cd run only on the next change of
+    # directory. Check the current directory now, for a shell that starts
+    # in a project. A failed activation does not make the enable fail.
+    pyvenv_auto_activate_check_proj || :
+
     unset pa_mode_
     return 0
 }

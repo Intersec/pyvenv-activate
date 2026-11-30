@@ -328,6 +328,8 @@ Example:
 pyvenv_auto_activate_enable chpwd
 ```
 
+`pyvenv_auto_activate_enable` also checks the current directory, so a shell that starts in a project activates it.
+
 ## Setup venv path file
 
 It is possible to use `pyvenv-activate` with projects that use
