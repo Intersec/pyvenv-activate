@@ -1,6 +1,6 @@
 # Pyvenv activate
 
-[![Tests](https://github.com/Intersec/pyvenv-activate/actions/workflows/.github/workflows/tests.yml/badge.svg)](https://github.com/Intersec/pyvenv-activate/actions)
+[![Tests](https://github.com/Intersec/pyvenv-activate/actions/workflows/tests.yml/badge.svg)](https://github.com/Intersec/pyvenv-activate/actions)
 [![License](https://img.shields.io/github/license/Intersec/pyvenv-activate)](https://github.com/Intersec/pyvenv-activate/blob/master/LICENSE)
 
 `pyvenv-activate.sh` is a POSIX shell script containing functions to manually
@@ -12,17 +12,13 @@ It currently supports [Pipenv](https://github.com/pypa/pipenv),
 [uv](https://github.com/astral-sh/uv), and
 [manual virtual environment](#setup-venv-path-file) projects.
 
-Unlike `pipenv shell` or `poetry shell`, the virtual environment is directly
-loaded in the current Shell environment and thus it doe not start a new
-sub-shell when the virtual environment is activated.
+Unlike `pipenv shell`, the virtual environment is loaded in the current shell, so no sub-shell starts when the virtual environment is activated.
 
 For [Pipenv](https://github.com/pypa/pipenv) projects, similarly to
 `pipenv run` or `pipenv shell`, when a `.env` is present, it is loaded when
 the virtual environment is activated.
 
-Of course, in order to load the different environments,
-[Pipenv](https://github.com/pypa/pipenv) or
-[Poetry](https://github.com/python-poetry/poetry) must be installed first.
+To activate a Pipenv or a Poetry project, [Pipenv](https://github.com/pypa/pipenv) or [Poetry](https://github.com/python-poetry/poetry) must be installed. uv projects and manual virtual environments need no tool.
 
 
 ## Table of Contents
@@ -38,6 +34,7 @@ Of course, in order to load the different environments,
     * [Automatically](#automatically)
         * [Authorization](#authorization)
         * [Mode](#mode)
+* [Configuration](#configuration)
 * [Setup venv path file](#setup-venv-path-file)
 * [Pipenv activate](#pipenv-activate)
 * [Tests](#tests)
@@ -50,10 +47,9 @@ Of course, in order to load the different environments,
   exiting a Python virtual environment project
 * For [Pipenv](https://github.com/pypa/pipenv) projects:
     * Automatically load `.env` file
-    * Respect [Pipenv configuration environment variables](
-https://pipenv.pypa.io/en/latest/advanced/#configuration-with-environment-variables)
-(`PIPENV_MAX_DEPTH`, `PIPENV_DOTENV_LOCATION`, ...)
-* Works with every POSIX shells (bash, zsh, ksh, ...)
+    * Respect [Pipenv configuration environment variables](https://pipenv.pypa.io/en/latest/configuration.html) (`PIPENV_MAX_DEPTH`, `PIPENV_DOTENV_LOCATION`, ...)
+* For [uv](https://github.com/astral-sh/uv) projects, respect `UV_PROJECT_ENVIRONMENT`
+* Works with every POSIX shell (bash, zsh, ksh, ...)
 
 ## Installation
 
@@ -67,21 +63,21 @@ managers.
 [ZPlug](https://github.com/zplug/zplug)
 
 ```zsh
-zplug "Intersec/pipenv-activate"
+zplug "Intersec/pyvenv-activate"
 pyvenv_auto_activate_enable # Optional, enable auto activate, see below
 ```
 
 [Antigen](https://github.com/zsh-users/antigen)
 
 ```zsh
-antigen bundle "Intersec/pipenv-activate"
+antigen bundle "Intersec/pyvenv-activate"
 pyvenv_auto_activate_enable # Optional, enable auto activate, see below
 ```
 
-[Zgen](https://github.com/robbyrussell/oh-my-zsh)
+[Zgen](https://github.com/tarjoilija/zgen)
 
 ```zsh
-zgen load "Intersec/pipenv-activate"
+zgen load "Intersec/pyvenv-activate"
 pyvenv_auto_activate_enable # Optional, enable auto activate, see below
 ```
 
@@ -91,7 +87,7 @@ Copy this repository to ``$ZSH_CUSTOM/plugins``, where ``$ZSH_CUSTOM``
 is the directory with custom plugins of oh-my-zsh ([read more](https://github.com/robbyrussell/oh-my-zsh/wiki/Customization/)):
 
 ```
-git clone "https://github.com/Intersec/pipenv-activate.git" "$ZSH_CUSTOM/plugins/pyvenv-activate"
+git clone "https://github.com/Intersec/pyvenv-activate.git" "$ZSH_CUSTOM/plugins/pyvenv-activate"
 ```
 
 Then, add `pyvenv-activate` to the list of plugins in your ``.zshrc``.
@@ -114,7 +110,7 @@ Copy this repository to ``$OSH_CUSTOM/plugins``, where ``$OSH_CUSTOM``
 is the directory with custom plugins of oh-my-bash ([read more](https://github.com/ohmybash/oh-my-bash#custom-plugins-and-themes)):
 
 ```
-git clone "https://github.com/Intersec/pipenv-activate.git" "$OSH_CUSTOM/plugins/pyvenv-activate"
+git clone "https://github.com/Intersec/pyvenv-activate.git" "$OSH_CUSTOM/plugins/pyvenv-activate"
 ```
 
 Then, add `pyvenv-activate` to the list of plugins in your ``.bashrc``.
@@ -123,19 +119,18 @@ Make sure you insert it **before** the line `source $OSH/oh-my-bash.sh`:
 plugins=(... pyvenv-activate)
 ```
 
-To enable automatic activation, add this line **after** the line
-`source $ZSH/oh-my-bash.sh`:
+To enable automatic activation, add this line **after** the line `source $OSH/oh-my-bash.sh`:
 ```bash
 pyvenv_auto_activate_enable # Optional, enable auto activate, see below
 ```
 
 ### Manual installation
 
-`pyvenvactivate.sh` can be sourced directly without any dependency.
+`pyvenv-activate.sh` can be sourced directly without any dependency.
 First, clone the repository:
 ```
 mkdir -p "$HOME/.sh-plugins"
-git clone "https://github.com/Intersec/pipenv-activate.git" "$HOME/.sh-plugins/pyvenv-activate"
+git clone "https://github.com/Intersec/pyvenv-activate.git" "$HOME/.sh-plugins/pyvenv-activate"
 ```
 
 Next, you need to source `pyvenv-activate.sh` in the interactive
@@ -160,35 +155,35 @@ Example:
 ```console
 pauss@home: envs$ . ~/dev/pyvenv-activate/pyvenv-activate.sh
 pauss@home: envs$ python --version
-Python 2.7.18rc1
+Python 3.12.3
 pauss@home: envs$ which python
 /usr/bin/python
 pauss@home: envs$ cd A
 pauss@home: envs/A$ python --version
-Python 2.7.18rc1
+Python 3.12.3
 pauss@home: envs/A$ which python
 /usr/bin/python
 pauss@home: envs/A$ pyvenv_activate
 (A) pauss@home: envs/A$ python --version
-Python 3.8.2
+Python 3.13.1
 (A) pauss@home: envs/A$ which python
 /home/pauss/.local/share/virtualenvs/A-1baQ-YWx/bin/python
 (A) pauss@home: envs/A$ python -c 'import six; print(six.__version__)'
 1.15.0
 (A) pauss@home: envs/A$ cd ..
 (A) pauss@home: envs$ python --version
-Python 3.8.2
+Python 3.13.1
 (A) pauss@home: envs$ which python
 /home/pauss/.local/share/virtualenvs/A-1baQ-YWx/bin/python
 (A) pauss@home: envs$ pyvenv_deactivate
 pauss@home: envs$ python --version
-Python 2.7.18rc1
+Python 3.12.3
 pauss@home: envs$ which python
 /usr/bin/python
 pauss@home: envs$ cd B
 pauss@home: envs/B$ pyvenv_activate
 (B) pauss@home: envs/B$ python --version
-Python 3.8.2
+Python 3.13.1
 (B) pauss@home: envs/B$ which python
 /home/pauss/.local/share/virtualenvs/B-XFzaNdvP/bin/python
 (B) pauss@home: envs/B$ python -c 'import six; print(six.__version__)'
@@ -227,24 +222,24 @@ pauss@home: envs$ . ~/dev/pyvenv-activate/pyvenv-activate.sh
 pauss@home: envs$ PYVENV_ACTIVATE_AUTO_PROMPT=0
 pauss@home: envs$ pyvenv_auto_activate_enable
 pauss@home: envs$ python --version
-Python 2.7.18rc1
+Python 3.12.3
 pauss@home: envs$ which python
 /usr/bin/python
 pauss@home: envs$ cd A
 (A) pauss@home: envs/A$ python --version
-Python 3.8.2
+Python 3.13.1
 (A) pauss@home: envs/A$ which python
 /home/pauss/.local/share/virtualenvs/A-1baQ-YWx/bin/python
 (A) pauss@home: envs/A$ python -c 'import six; print(six.__version__)'
 1.15.0
 (A) pauss@home: envs/A$ cd ..
 pauss@home: envs$ python --version
-Python 2.7.18rc1
+Python 3.12.3
 pauss@home: envs$ which python
 /usr/bin/python
 pauss@home: envs$ cd B
 (B) pauss@home: envs/B$ python --version
-Python 3.8.2
+Python 3.13.1
 (B) pauss@home: envs/B$ which python
 /home/pauss/.local/share/virtualenvs/B-XFzaNdvP/bin/python
 (B) pauss@home: envs/B$ python -c 'import six; print(six.__version__)'
@@ -296,7 +291,7 @@ The manual functions `pyvenv_activate` and `pyvenv_reactivate` never ask.
 For Bash and Zsh, by default, we check if we have entered or exited a Python
 virtual environment project on each prompt.
 
-This is useful because it covers the case when when we change from one
+This is useful because it covers the case when we change from one
 directory to another, and when we create a new Python virtual environment
 project.
 
@@ -330,6 +325,21 @@ pyvenv_auto_activate_enable chpwd
 
 `pyvenv_auto_activate_enable` also checks the current directory, so a shell that starts in a project activates it.
 
+## Configuration
+
+Set these variables in your shell configuration file:
+* `PYVENV_ACTIVATE_AUTO_PROMPT`: `0` to activate each project without a question. See [Authorization](#authorization). Default is `1`.
+* `PYVENV_ACTIVATE_ALLOWED_LIST` and `PYVENV_ACTIVATE_DISALLOWED_LIST`: the list files of the auto activation. See [Authorization](#authorization).
+* `PYVENV_ACTIVATE_TOP_LEVEL_ENV`: `1` to activate the highest project when projects are nested, instead of the lowest one. Default is `0`. Set it after you source `pyvenv-activate.sh`.
+  - Pipenv commands always use the lowest project, so `pipenv run <command>` can use another environment than the active one.
+  - A uv project always stops the search for a project, so this option has no effect above a uv project.
+
+The tools have their own variables:
+* Pipenv: `PIPENV_MAX_DEPTH`, `PIPENV_NO_INHERIT`, `PIPENV_PIPFILE`, `PIPENV_DOTENV_LOCATION` and `PIPENV_DONT_LOAD_ENV`.
+* uv: `UV_PROJECT_ENVIRONMENT`. A relative path is relative to the project directory. Default is `.venv`.
+
+A directory with a `uv.lock` or a `pylock.toml` file is a uv project.
+
 ## Setup venv path file
 
 It is possible to use `pyvenv-activate` with projects that use
@@ -353,10 +363,10 @@ directory using the function `pyvenv_setup_venv_file_path`.
 Example:
 ```console
 pauss@home: envs/B$ virtualenv .venv
-created virtual environment CPython3.8.2.final.0-64 in 165ms
-  creator CPython3Posix(dest=/tmp/test_pyvenv_path/B/.env, clear=False, no_vcs_ignore=False, global=False)
-  seeder FromAppData(download=False, pip=bundle, setuptools=bundle, wheel=bundle, via=copy, app_data_dir=/home/pauss/.local/share/virtualenv)
-    added seed packages: pip==21.0.1, setuptools==57.0.0, wheel==0.36.2
+created virtual environment CPython3.13.1.final.0-64 in 165ms
+  creator CPython3Posix(dest=/home/pauss/envs/B/.venv, clear=False, no_vcs_ignore=False, global=False)
+  seeder FromAppData(download=False, pip=bundle, via=copy, app_data_dir=/home/pauss/.local/share/virtualenv)
+    added seed packages: pip==24.3.1
   activators BashActivator,CShellActivator,FishActivator,PowerShellActivator,PythonActivator,XonshActivator
 pauss@home: envs/B$ pyvenv_setup_venv_file_path .venv
 pauss@home: envs/B$ ls -a
@@ -386,7 +396,7 @@ First, you need to initialize, and potentially update, the git submodules:
 git submodule update --init --recursive
 ```
 
-Each test `./test/*_test.sh` can be run individually, but it is also possible
+Each test `./tests/*_test.sh` can be run individually, but it is also possible
 to run all tests for all shells supported by
 [shUnit2](https://github.com/kward/shunit2) on your platform by running the
 script `./tests/run_all_tests`.
