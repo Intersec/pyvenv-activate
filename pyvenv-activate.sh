@@ -868,14 +868,52 @@ EOF
     return 0
 }
 
+# Deactivate the virtual environment without the deactivate function.
+#
+# A child shell inherits $VIRTUAL_ENV and $PATH from an activated shell,
+# but not the shell function `deactivate`. Undo the exported changes of the
+# activate script.
+_pyvenv_deactivate_without_function() {
+    pa_new_path_=
+    pa_first_=1
+    pa_rest_="$PATH:"
+    while [ -n "$pa_rest_" ]; do
+        pa_entry_="${pa_rest_%%:*}"
+        pa_rest_="${pa_rest_#*:}"
+        if [ "$pa_entry_" = "$VIRTUAL_ENV/bin" ]; then
+            continue
+        fi
+        if [ -n "$pa_first_" ]; then
+            pa_new_path_="$pa_entry_"
+            pa_first_=
+        else
+            pa_new_path_="$pa_new_path_:$pa_entry_"
+        fi
+    done
+
+    PATH="$pa_new_path_"
+    export PATH
+    unset VIRTUAL_ENV VIRTUAL_ENV_PROMPT pa_new_path_ pa_first_ pa_rest_ \
+        pa_entry_
+    # Forget the commands found in the virtual environment.
+    hash -r 2>/dev/null
+    return 0
+}
+
 # Deactivate python virtual environment in the current shell.
 #
 # Returns:
 #   0 on success, 1 on error.
 pyvenv_deactivate() {
     if [ -n "$VIRTUAL_ENV" ]; then
-        command -v deactivate >/dev/null && deactivate nondestructive
-        unset -f deactivate
+        # `command -v` prints the bare name for a function, and a path for
+        # an executable, such as the `deactivate` of old conda versions.
+        if [ "$(command -v deactivate)" = deactivate ]; then
+            deactivate nondestructive
+            unset -f deactivate
+        else
+            _pyvenv_deactivate_without_function
+        fi
     fi
     unset PIPENV_ACTIVE
     _pyvenv_deactivate_pipenv_unload_dotenv || return 1

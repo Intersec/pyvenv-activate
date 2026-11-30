@@ -76,4 +76,39 @@ test_auto_activate_venv_created_later() {
 }
 
 
+th_register_test test_deactivate_without_function
+test_deactivate_without_function() {
+    host_path="$PATH"
+
+    cd -- "$TEST_ENVS_UV/A" || fail "cd to env A"
+    pyvenv_activate || fail "pyvenv_activate in env A"
+
+    # A child shell inherits the environment, but not the function.
+    unset -f deactivate
+    pyvenv_deactivate || fail "pyvenv_deactivate without function"
+
+    assertNull "VIRTUAL_ENV unset" "${VIRTUAL_ENV:-}"
+    assertEquals "PATH restored" "$host_path" "$PATH"
+    assertEquals "python path equals to host" \
+        "$HOST_PYTHON_PATH" "$(th_get_python_path)"
+
+    # An executable named deactivate in PATH is not the function.
+    mkdir -p -- "$SHUNIT_TMPDIR/deact_bin" || fail "create directory"
+    printf '%s\n' '#!/bin/sh' 'exit 0' > "$SHUNIT_TMPDIR/deact_bin/deactivate"
+    chmod +x "$SHUNIT_TMPDIR/deact_bin/deactivate"
+    PATH="$SHUNIT_TMPDIR/deact_bin:$PATH"
+    host_path="$PATH"
+    # A child shell does not get the variables that activate does not
+    # export. Without this unset, activate would restore the old PATH.
+    unset _OLD_VIRTUAL_PATH _OLD_VIRTUAL_PS1 _OLD_VIRTUAL_PYTHONHOME
+    pyvenv_activate || fail "pyvenv_activate in env A again"
+    unset -f deactivate
+    pyvenv_deactivate || fail "pyvenv_deactivate with an executable"
+    assertNull "VIRTUAL_ENV unset with an executable" "${VIRTUAL_ENV:-}"
+    assertEquals "PATH restored with an executable" "$host_path" "$PATH"
+    PATH="${PATH#"$SHUNIT_TMPDIR/deact_bin:"}"
+    rm -rf -- "$SHUNIT_TMPDIR/deact_bin"
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"
