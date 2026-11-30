@@ -18,6 +18,7 @@ PYVENV_ACTIVATE_VENV_PATH_FILE_NAME=.pyvenv_venv_path
 # one that should have the correct environment for the current project.
 # Set it to '1' to activate using top-level environment.
 # Default is '0', which means that we use the lowest level of environment.
+# Each value other than '1' means the lowest level.
 #
 # WARNING: Activating this option can have some unwanted behaviour with
 # Pipenv.
@@ -501,7 +502,7 @@ _pyvenv_activate_find_proj() {
         && [ -r "$pa_proj_file_" ]; then
             # Pipfile has been found according to the max depth.
             pa_proj_="pipenv:$pa_proj_file_"
-            if [ "$PYVENV_ACTIVATE_TOP_LEVEL_ENV" -eq 0 ]; then
+            if [ "$PYVENV_ACTIVATE_TOP_LEVEL_ENV" != 1 ]; then
                 break
             fi
         fi
@@ -510,7 +511,7 @@ _pyvenv_activate_find_proj() {
         if [ -r "$pa_proj_file_" ]; then
             # Poetry has been found.
             pa_proj_="poetry:$pa_proj_file_"
-            if [ "$PYVENV_ACTIVATE_TOP_LEVEL_ENV" -eq 0 ]; then
+            if [ "$PYVENV_ACTIVATE_TOP_LEVEL_ENV" != 1 ]; then
                 break
             fi
         fi
@@ -537,7 +538,7 @@ _pyvenv_activate_find_proj() {
         if [ -r "$pa_proj_file_" ]; then
             # Venv path file has been found.
             pa_proj_="venv:$pa_proj_file_"
-            if [ "$PYVENV_ACTIVATE_TOP_LEVEL_ENV" -eq 0 ]; then
+            if [ "$PYVENV_ACTIVATE_TOP_LEVEL_ENV" != 1 ]; then
                 break
             fi
         fi

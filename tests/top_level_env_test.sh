@@ -157,6 +157,18 @@ test_pyvenv_activate_uv() {
 }
 
 
+th_register_test test_find_proj_top_level_not_a_number
+test_find_proj_top_level_not_a_number() {
+    # A value that is not a number means the lowest level, without an error
+    # on each search.
+    export PYVENV_ACTIVATE_TOP_LEVEL_ENV=yes
+    cd -- "$TEST_ENVS_PIPENV/D/Sub" || fail "cd to D/Sub"
+    assertEquals "lowest level found" "pipenv:$PWD/Pipfile.lock" \
+        "$(_pyvenv_activate_find_proj 2>&1)"
+    export PYVENV_ACTIVATE_TOP_LEVEL_ENV=0
+}
+
+
 th_register_test test_find_proj_uv_above_other
 test_find_proj_uv_above_other() {
     # A uv project above a Pipenv project gives one project, not two.
