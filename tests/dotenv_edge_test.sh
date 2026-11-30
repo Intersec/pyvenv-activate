@@ -98,4 +98,20 @@ test_dotenv_project_module() {
 }
 
 
+th_register_test test_dotenv_key_without_value
+test_dotenv_key_without_value() {
+    cat > "$PIPENV_DOTENV_LOCATION" <<'EOF'
+EDGE_A=1
+EDGE_BARE
+EDGE_C=3
+EOF
+
+    cd -- "$TEST_ENVS_PIPENV/B" || fail "cd to env B"
+    pyvenv_activate || fail "pyvenv_activate in env B"
+    assertEquals "key before the bare key" "1" "${EDGE_A:-}"
+    assertEquals "key after the bare key" "3" "${EDGE_C:-}"
+    assertNull "bare key not set" "${EDGE_BARE+x}"
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"

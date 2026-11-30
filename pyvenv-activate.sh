@@ -233,6 +233,9 @@ for k, v in values.items():
         sys_stderr.write(
             "{}: skip invalid variable name {!r}\n".format(dotenv_file, k))
         continue
+    if v is None:
+        # A key without "=" has no value. load_dotenv() skips it too.
+        continue
     if not isinstance(v, bytes):
         v = v.encode('utf-8')
     v = b64encode(v).decode('utf-8')
