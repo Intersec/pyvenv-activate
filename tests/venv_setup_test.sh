@@ -104,6 +104,53 @@ test_venv_setup_file_activate_perms() {
 }
 
 
+th_register_test test_venv_setup_file_without_newline
+test_venv_setup_file_without_newline() {
+    # A file written by hand can miss the last newline.
+    rm -f -- "$TEST_ENVS_B_SETUP_FILE"
+    printf '%s' "$TEST_ENVS_VENV/B/.pyvenv_venv" > "$TEST_ENVS_B_SETUP_FILE" \
+        || fail "write setup file in env B"
+    chmod 400 "$TEST_ENVS_B_SETUP_FILE" || \
+        fail "set perms of setup file in env B"
+
+    cd -- "$TEST_ENVS_VENV/B" || fail "cd to env B"
+    pyvenv_activate || fail "pyvenv_activate in env B without newline"
+    pyvenv_deactivate || fail "pyvenv_deactivate env B"
+
+    rm -f -- "$TEST_ENVS_B_SETUP_FILE"
+}
+
+
+th_register_test test_venv_setup_file_mode_suffix
+test_venv_setup_file_mode_suffix() {
+    # ls adds "." for a SELinux context and "@" for macOS attributes: they
+    # give no access to other users. "+" is an ACL, which can give access.
+    rm -f -- "$TEST_ENVS_B_SETUP_FILE"
+    printf '%s\n' "$TEST_ENVS_VENV/B/.pyvenv_venv" > "$TEST_ENVS_B_SETUP_FILE" \
+        || fail "write setup file in env B"
+    chmod 400 "$TEST_ENVS_B_SETUP_FILE" || \
+        fail "set perms of setup file in env B"
+    cd -- "$TEST_ENVS_VENV/B" || fail "cd to env B"
+
+    for suffix in . @ +; do
+        eval "ls() {
+            command ls \"\$@\" | sed 's/^-r--------/-r--------$suffix/'
+        }"
+        pyvenv_activate 2>/dev/null
+        res=$?
+        unset -f ls
+        if [ "$suffix" = + ]; then
+            assertNotEquals "mode with an ACL refused" 0 "$res"
+        else
+            assertEquals "mode with '$suffix' accepted" 0 "$res"
+        fi
+        pyvenv_deactivate || fail "pyvenv_deactivate env B"
+    done
+
+    rm -f -- "$TEST_ENVS_B_SETUP_FILE"
+}
+
+
 th_register_test test_venv_setup_file_activate_abs_path
 test_venv_setup_file_activate_abs_path() {
     cd -- "$TEST_ENVS_VENV/B" || fail "cd to env B"

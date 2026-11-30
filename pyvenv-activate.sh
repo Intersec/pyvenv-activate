@@ -626,29 +626,40 @@ _pyvenv_activate_get_venv_dir() {
         venv)
             # stat(1) is not in POSIX, the most portable way to get the rights
             # and owner of a file is to use ls and awk.
+            # `ls -n` prints the numeric user ID, which exists even when the
+            # user has no name, for example in a container.
             # shellcheck disable=SC2012
-            pa_proj_file_infos_="$(ls -ld "$pa_proj_file_" | \
+            pa_proj_file_infos_="$(ls -ldn "$pa_proj_file_" | \
                 awk '{print $1,$3;}')"
 
-            if [ "${pa_proj_file_infos_#* }" != "$(id -nu)" ]; then
+            if [ "${pa_proj_file_infos_#* }" != "$(id -u)" ]; then
                 _pyvenv_activate_safe_echo \
                     "'$pa_proj_file_' is not owned by the current user" >&2
                 unset pa_proj_file_ pa_proj_type_ pa_proj_file_infos_
                 return 1
             fi
 
-            if [ "${pa_proj_file_infos_% *}" != '-r--------' ]; then
-                _pyvenv_activate_safe_echo \
-                    "'$pa_proj_file_' has weak permission, expected read-only by owner (400)" >&2
-                unset pa_proj_file_ pa_proj_type_ pa_proj_file_infos_
-                return 1
-            fi
+            # GNU ls adds "." for a SELinux context, and macOS adds "@" for
+            # extended attributes. A "+" means an ACL, which can give access
+            # to other users, so it stays an error.
+            case "${pa_proj_file_infos_% *}" in
+                -r--------|-r--------.|-r--------@)
+                    ;;
+                *)
+                    _pyvenv_activate_safe_echo \
+                        "'$pa_proj_file_' has weak permission, expected read-only by owner (400)" >&2
+                    unset pa_proj_file_ pa_proj_type_ pa_proj_file_infos_
+                    return 1
+                    ;;
+            esac
 
             unset pa_proj_file_infos_
 
-            if ! IFS= read -r pa_venv_dir_ < "$pa_proj_file_"; then
+            # Accept a last line without a newline.
+            if ! IFS= read -r pa_venv_dir_ < "$pa_proj_file_" \
+            && [ -z "$pa_venv_dir_" ]; then
                 _pyvenv_activate_safe_echo "unable to read '$pa_proj_file_'" >&2
-                unset pa_proj_file_ pa_proj_type_
+                unset pa_proj_file_ pa_proj_type_ pa_venv_dir_
                 return 1
             fi
 
