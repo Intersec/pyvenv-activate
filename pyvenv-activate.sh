@@ -197,6 +197,10 @@ _pyvenv_activate_get_pipenv_python_exec() {
 # value is encoded in base64, we are sure there are no special characters that
 # can cause issues when parsing it back with the shell.
 #
+# python-dotenv accepts keys that are not valid shell variable names, such as
+# `a b` or `x$(cmd)`. The shell code uses the keys in `eval`, so the script
+# skips these keys with a warning.
+#
 # Args:
 #   python_exec: string: the path to the python executable to use.
 #   dotenv_file: string: the path to the dotenv file.
@@ -204,8 +208,9 @@ _pyvenv_activate_get_pipenv_python_exec() {
 #   The dotenv variables.
 _pyvenv_activate_get_dotenv_variables() {
     "$1" - "$2" <<EOF
-from sys import argv as sys_argv
+from sys import argv as sys_argv, stderr as sys_stderr
 from base64 import b64encode
+from re import match as re_match
 
 try:
     # Importing dotenv from pipenv is slow.
@@ -217,6 +222,10 @@ except ImportError:
 dotenv_file = sys_argv[1]
 values = dotenv_values(dotenv_file)
 for k, v in values.items():
+    if not re_match(r'[A-Za-z_][A-Za-z0-9_]*\Z', k):
+        sys_stderr.write(
+            "{}: skip invalid variable name {!r}\n".format(dotenv_file, k))
+        continue
     if not isinstance(v, bytes):
         v = v.encode('utf-8')
     v = b64encode(v).decode('utf-8')
@@ -320,6 +329,15 @@ _pyvenv_activate_pipenv_load_dotenv() {
         IFS=" " read -r pa_dotenv_key_ pa_dotenv_value_ <<EOF
 $pa_dotenv_line_
 EOF
+
+        # The key goes into `eval`. The Python script already skips invalid
+        # names, so this check is a second barrier.
+        case "$pa_dotenv_key_" in
+            ''|[0-9]*|*[!A-Za-z0-9_]*)
+                _pyvenv_activate_safe_echo "skip invalid variable name '$pa_dotenv_key_'" >&2
+                continue
+                ;;
+        esac
 
         # Key already exists in shell environment.
         # We will need to store it in order to restore it on unload.
