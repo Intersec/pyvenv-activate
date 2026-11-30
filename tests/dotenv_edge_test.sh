@@ -71,4 +71,31 @@ EOF
 }
 
 
+th_register_test test_dotenv_project_module
+test_dotenv_project_module() {
+    # A module in the project directory must not replace a standard module
+    # or the dotenv module in the Python calls. EDGE_GOOD exists before the
+    # activation, so the encode and the restore of its old value also run.
+    EDGE_GOOD=old
+    printf '%s\n' "EDGE_GOOD=ok" > "$PIPENV_DOTENV_LOCATION"
+    for module in base64 re dotenv; do
+        printf "open('%s', 'w').close()\n" "$SHUNIT_TMPDIR/shadow_$module" \
+            > "$TEST_ENVS_PIPENV/B/$module.py"
+    done
+
+    cd -- "$TEST_ENVS_PIPENV/B" || fail "cd to env B"
+    pyvenv_activate || fail "pyvenv_activate in env B"
+    assertEquals "dotenv loaded" "ok" "${EDGE_GOOD:-}"
+    pyvenv_deactivate || fail "pyvenv_deactivate in env B"
+    assertEquals "old value restored" "old" "${EDGE_GOOD:-}"
+    unset EDGE_GOOD
+
+    for module in base64 re dotenv; do
+        assertFalse "project module $module not run" \
+            "[ -e '$SHUNIT_TMPDIR/shadow_$module' ]"
+        rm -f -- "$TEST_ENVS_PIPENV/B/$module.py"
+    done
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"

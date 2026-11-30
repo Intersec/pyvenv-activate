@@ -85,6 +85,12 @@ _pyvenv_activate_get_dir_abs_path() {
 # }}}
 # {{{ Pyvenv activate
 
+# The embedded Python scripts start with this code. With "python -", the
+# current directory comes first in sys.path, so a module in that directory
+# would replace any other module.
+_PYVENV_ACTIVATE_PYTHON_PRELUDE="import sys
+sys.path[:] = [p for p in sys.path if p not in ('', '.')]"
+
 # Try to find pipenv module for the given python executable.
 #
 # Args:
@@ -94,7 +100,7 @@ _pyvenv_activate_get_dir_abs_path() {
 #   0 on if found, 1 if not found.
 _pyvenv_activate_find_pipenv_module() {
     "$1" - <<EOF
-import sys
+$_PYVENV_ACTIVATE_PYTHON_PRELUDE
 
 try:
     if sys.version_info >= (3, 4):
@@ -208,6 +214,7 @@ _pyvenv_activate_get_pipenv_python_exec() {
 #   The dotenv variables.
 _pyvenv_activate_get_dotenv_variables() {
     "$1" - "$2" <<EOF
+$_PYVENV_ACTIVATE_PYTHON_PRELUDE
 from sys import argv as sys_argv, stderr as sys_stderr
 from base64 import b64encode
 from re import match as re_match
@@ -246,6 +253,7 @@ EOF
 #   The encoded value in base64.
 _pyvenv_activate_pipenv_dotenv_encode_value() {
     "$1" - "$2" <<EOF
+$_PYVENV_ACTIVATE_PYTHON_PRELUDE
 from sys import argv as sys_argv
 from base64 import b64encode
 
@@ -269,6 +277,7 @@ EOF
 #   The decoded value.
 _pyvenv_activate_pipenv_dotenv_decode_value() {
     "$1" - "$2" <<EOF
+$_PYVENV_ACTIVATE_PYTHON_PRELUDE
 from sys import argv as sys_argv
 from base64 import b64decode
 
