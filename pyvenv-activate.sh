@@ -103,7 +103,7 @@ sys.path[:] = [p for p in sys.path if p not in ('', '.')]"
 #   python_exec: string: the path to the python executable to use.
 #
 # Returns:
-#   0 on if found, 1 if not found.
+#   0 if found, 1 if not found.
 _pyvenv_activate_find_pipenv_module() {
     "$1" - <<EOF
 $_PYVENV_ACTIVATE_PYTHON_PRELUDE
@@ -253,7 +253,7 @@ EOF
 #
 # `base64` command is not POSIX, it is part of GNU coreutils.
 # So, the most portable way to do it here is to use python as we are sure that
-# its is available for Pipenv.
+# it is available for Pipenv.
 #
 # Args:
 #   python_exec: string: the path to the python executable to use.
@@ -277,7 +277,7 @@ EOF
 #
 # `base64` command is not POSIX, it is part of GNU coreutils.
 # So, the most portable way to do it here is to use python as we are sure that
-# its is available for Pipenv.
+# it is available for Pipenv.
 #
 # Args:
 #   python_exec: string: the path to the python executable to use.
@@ -550,7 +550,7 @@ _pyvenv_activate_find_proj() {
 
         pa_i_=$((pa_i_ + 1))
 
-        # Use command substitution to get the dirname.
+        # Use parameter expansion to get the dirname.
         pa_current_dir_="${pa_current_dir_%/*}"
     done
 
@@ -605,7 +605,7 @@ _pyvenv_activate_get_venv_dir() {
             ;;
 
         uv)
-            # Use command substitution to get the dirname.
+            # Use parameter expansion to get the dirname.
             pa_current_dir_="${pa_proj_file_%/*}"
 
             # The default uv venv dir is in the current '.venv' directory,
@@ -689,9 +689,8 @@ _pyvenv_activate_get_venv_dir() {
 
 # Activate python virtual environment project in the current shell.
 #
-# Unlike `pipenv shell` or `poetry shell`, this function will not create a
-# sub-shell, but will activate the python virtual environment directly the
-# current shell.
+# Unlike `pipenv shell`, this function does not create a sub-shell. It
+# activates the python virtual environment directly in the current shell.
 #
 # Args:
 #   [proj_file]: string: The path to the python virtual environment project
@@ -800,9 +799,8 @@ _pyvenv_activate_proj() {
 
 # Activate python virtual environment in the current shell.
 #
-# Unlike `pipenv shell` or `poetry shell`, this function will not create a
-# sub-shell, but will activate the python virtual environment directly the
-# current shell.
+# Unlike `pipenv shell`, this function does not create a sub-shell. It
+# activates the python virtual environment directly in the current shell.
 #
 # Returns:
 #   0 on success, 1 on error.
@@ -857,7 +855,7 @@ EOF
             pa_existing_val_="${pa_existing_val_%x}"
 
             # Export the variable or set it as a simple shell variable
-            # depending of the kind.
+            # depending on the kind.
             if [ "$pa_existing_kind_" = 'e' ]; then
                 export "$pa_existing_key_=$pa_existing_val_"
             else
@@ -1496,8 +1494,8 @@ pyvenv_setup_venv_file_path() {
 #
 # Compatibility function with old pipenv-activate.sh.
 #
-# Unlike `pipenv shell`, this function will not create a sub-shell, but will
-# activate the pipenv virtual environment directly the current shell.
+# Unlike `pipenv shell`, this function does not create a sub-shell. It
+# activates the pipenv virtual environment directly in the current shell.
 #
 # Returns:
 #   0 on success, 1 on error.
