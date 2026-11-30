@@ -14,6 +14,31 @@ clean_up_test_envs_tmpdir() {
 trap 'clean_up_test_envs_tmpdir' EXIT INT HUP
 
 
+# The default shell list of shUnit2 has fixed paths in /bin. It misses
+# mksh, and the shells that Homebrew installs on macOS. If no shell list is
+# given, use the shells found in PATH.
+shells_given=0
+for arg in "$@"; do
+    case "$arg" in
+        -s*) shells_given=1 ;;
+    esac
+done
+if [ "$shells_given" -eq 0 ]; then
+    shells="/bin/sh ash"
+    # On macOS, /bin/bash is bash 3.2, and the bash in PATH can be a newer
+    # Homebrew bash. Test both, but each file once.
+    if [ -x /bin/bash ]; then
+        shells="$shells /bin/bash"
+    fi
+    for shell in bash dash ksh mksh pdksh zsh; do
+        if shell_path="$(command -v "$shell")" \
+        && ! [ "$shell_path" -ef /bin/bash ]; then
+            shells="$shells $shell_path"
+        fi
+    done
+    set -- -s "$shells" "$@"
+fi
+
 # Set current dir to test dir and run test_runner with correct lib path
 cd -- "$(dirname "${BASH_SOURCE[0]}")"
 export LIB_DIR="./shunit2/lib"

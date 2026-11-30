@@ -401,11 +401,10 @@ to run all tests for all shells supported by
 [shUnit2](https://github.com/kward/shunit2) on your platform by running the
 script `./tests/run_all_tests`.
 
-The tests are run on the following shells when available:
-- [sh](https://en.wikipedia.org/wiki/Bourne_shell)
-- [ash](https://en.wikipedia.org/wiki/Almquist_shell)
-- [bash](https://en.wikipedia.org/wiki/Bash_(Unix_shell))
+If no `-s` option is given, the tests run on `/bin/sh`, on `ash` through busybox, and on `/bin/bash`. They also run on the following shells when they are in `PATH`:
+- [bash](https://en.wikipedia.org/wiki/Bash_(Unix_shell)), if it is another file than `/bin/bash`
 - [dash](https://en.wikipedia.org/wiki/Almquist_shell#dash)
 - [ksh](https://en.wikipedia.org/wiki/KornShell)
+- [mksh](https://en.wikipedia.org/wiki/KornShell#mksh)
 - [pdksh](https://en.wikipedia.org/wiki/KornShell)
 - [zsh](https://en.wikipedia.org/wiki/Z_shell)
