@@ -515,10 +515,13 @@ _pyvenv_activate_find_proj() {
             fi
         fi
 
+        # A uv project always stops the search, also in top-level mode.
+        # Print it with the other types below, so that the output has only
+        # one project.
         pa_proj_file_="$pa_current_dir_/uv.lock"
         if [ -r "$pa_proj_file_" ]; then
             # UV has been found.
-            _pyvenv_activate_safe_echo "uv:$pa_proj_file_"
+            pa_proj_="uv:$pa_proj_file_"
             break
         fi
 
@@ -526,7 +529,7 @@ _pyvenv_activate_find_proj() {
         pa_proj_file_="$pa_current_dir_/pylock.toml"
         if [ -r "$pa_proj_file_" ]; then
             # UV has been found.
-            _pyvenv_activate_safe_echo "uv:$pa_proj_file_"
+            pa_proj_="uv:$pa_proj_file_"
             break
         fi
 

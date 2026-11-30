@@ -142,8 +142,41 @@ test_pyvenv_activate_poetry() {
 
 th_register_test test_pyvenv_activate_uv
 test_pyvenv_activate_uv() {
-    # XXX: Not supported by uv
-    :
+    # A uv project stops the search, also in top-level mode: the lowest uv
+    # project wins over a uv project above it.
+    export PYVENV_ACTIVATE_TOP_LEVEL_ENV=1
+
+    cd -- "$TEST_ENVS_UV/D/Sub" || fail "cd to D/Sub"
+    pyvenv_activate || fail "pyvenv_activate in D/Sub"
+    assertEquals "uv env D/Sub active in top-level mode" \
+        "$(_pyvenv_activate_get_dir_abs_path "$TEST_ENVS_UV/D/Sub/.venv")" \
+        "$(_pyvenv_activate_get_dir_abs_path "$VIRTUAL_ENV")"
+    pyvenv_deactivate || fail "deactivate env D/Sub"
+
+    export PYVENV_ACTIVATE_TOP_LEVEL_ENV=0
+}
+
+
+th_register_test test_find_proj_uv_above_other
+test_find_proj_uv_above_other() {
+    # A uv project above a Pipenv project gives one project, not two.
+    export PYVENV_ACTIVATE_TOP_LEVEL_ENV=1
+    mkdir -p -- "$SHUNIT_TMPDIR/tl/sub" || fail "create directories"
+    touch -- "$SHUNIT_TMPDIR/tl/uv.lock" "$SHUNIT_TMPDIR/tl/sub/Pipfile.lock" \
+        || fail "create project files"
+
+    cd -- "$SHUNIT_TMPDIR/tl/sub" || fail "cd to tl/sub"
+    assertEquals "one uv project found" "uv:${PWD%/*}/uv.lock" \
+        "$(_pyvenv_activate_find_proj)"
+
+    # The same with a pylock.toml file.
+    rm -f -- "$SHUNIT_TMPDIR/tl/uv.lock"
+    touch -- "$SHUNIT_TMPDIR/tl/pylock.toml" || fail "create pylock.toml"
+    assertEquals "one pylock project found" "uv:${PWD%/*}/pylock.toml" \
+        "$(_pyvenv_activate_find_proj)"
+
+    rm -rf -- "$SHUNIT_TMPDIR/tl"
+    export PYVENV_ACTIVATE_TOP_LEVEL_ENV=0
 }
 
 
@@ -319,8 +352,31 @@ test_pyvenv_auto_activate_poetry() {
 
 th_register_auto_activate_tests test_pyvenv_auto_activate_uv
 test_pyvenv_auto_activate_uv() {
-    # XXX: Not supported by uv
-    :
+    enable_cmd="$1"
+    disable_cmd="$2"
+    cd_cmd="$3"
+
+    # A uv project stops the search, also in top-level mode: the lowest uv
+    # project wins over a uv project above it.
+    export PYVENV_ACTIVATE_TOP_LEVEL_ENV=1
+    $enable_cmd || fail "enable auto activate"
+
+    $cd_cmd -- "$TEST_ENVS_UV/D" || fail "cd to env D"
+    assertEquals "uv env D active" \
+        "$(_pyvenv_activate_get_dir_abs_path "$TEST_ENVS_UV/D/.venv")" \
+        "$(_pyvenv_activate_get_dir_abs_path "$VIRTUAL_ENV")"
+
+    $cd_cmd -- "$TEST_ENVS_UV/D/Sub" || fail "cd to D/Sub"
+    assertEquals "uv env D/Sub active in top-level mode" \
+        "$(_pyvenv_activate_get_dir_abs_path "$TEST_ENVS_UV/D/Sub/.venv")" \
+        "$(_pyvenv_activate_get_dir_abs_path "$VIRTUAL_ENV")"
+
+    $cd_cmd -- "$TEST_ENVS_UV" || fail "cd to envs tmpdir"
+    assertEquals "python path equals to host in envs tmpdir after cd"\
+        "$HOST_PYTHON_PATH" "$(th_get_python_path)"
+
+    $disable_cmd || fail "disable auto activate"
+    export PYVENV_ACTIVATE_TOP_LEVEL_ENV=0
 }
 
 
