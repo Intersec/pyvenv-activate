@@ -1085,7 +1085,10 @@ pyvenv_auto_activate_check_proj() {
     && [ "$pa_proj_file_" != "$_PYVENV_AUTO_ACTIVATE_PROJ_FILE" ]; then
         # Deactivate the virtual environment if we have left the project
         # directory.
-        pyvenv_deactivate >&2 || return 1
+        if ! pyvenv_deactivate >&2; then
+            unset pa_proj_file_ pa_proj_type_
+            return 1
+        fi
         unset _PYVENV_AUTO_ACTIVATE_PROJ_FILE
     fi
 
@@ -1103,8 +1106,11 @@ pyvenv_auto_activate_check_proj() {
             # directory and that no virtual environment has been activated
             # before.
             export _PYVENV_AUTO_ACTIVATE_PROJ_FILE="$pa_proj_file_"
-            _pyvenv_activate_proj "$pa_proj_file_" "$pa_proj_type_" \
-                                  "$pa_venv_dir_" >&2 || return 1
+            if ! _pyvenv_activate_proj "$pa_proj_file_" "$pa_proj_type_" \
+                                       "$pa_venv_dir_" >&2; then
+                unset pa_proj_file_ pa_proj_type_ pa_venv_dir_
+                return 1
+            fi
         fi
     fi
     unset pa_proj_file_ pa_proj_type_ pa_venv_dir_
@@ -1168,7 +1174,10 @@ _pyvenv_auto_activate_enable_bash() {
         pa_cmd_="pyvenv_auto_activate_check_proj"
     fi
 
-    _pyvenv_auto_activate_disable_bash || return 1
+    if ! _pyvenv_auto_activate_disable_bash; then
+        unset pa_cmd_
+        return 1
+    fi
     PROMPT_COMMAND="${pa_cmd_}${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
     unset pa_cmd_
@@ -1189,9 +1198,12 @@ _pyvenv_auto_activate_enable_zsh() {
         pa_hook_="precmd"
     fi
 
-    autoload -Uz add-zsh-hook || return 1
-    _pyvenv_auto_activate_disable_zsh || return 1
-    add-zsh-hook "$pa_hook_" pyvenv_auto_activate_check_proj || return 1
+    if ! autoload -Uz add-zsh-hook \
+    || ! _pyvenv_auto_activate_disable_zsh \
+    || ! add-zsh-hook "$pa_hook_" pyvenv_auto_activate_check_proj; then
+        unset pa_hook_
+        return 1
+    fi
 
     unset pa_hook_
     return 0
@@ -1222,18 +1234,23 @@ pyvenv_auto_activate_enable() {
         prompt|chpwd|default)
             ;;
         *)
-            _pyvenv_activate_safe_echo "unknow mode $pa_mode_" >&2
+            _pyvenv_activate_safe_echo "unknown mode $pa_mode_" >&2
+            unset pa_mode_
             return 1
             ;;
     esac
 
-
     if [ -n "$BASH_VERSION" ]; then
-        _pyvenv_auto_activate_enable_bash "$pa_mode_" || return 1
+        set -- _pyvenv_auto_activate_enable_bash
     elif [ -n "$ZSH_VERSION" ]; then
-        _pyvenv_auto_activate_enable_zsh "$pa_mode_" || return 1
+        set -- _pyvenv_auto_activate_enable_zsh
     else
-        _pyvenv_auto_activate_enable_redefine_cd "$pa_mode_" || return 1
+        set -- _pyvenv_auto_activate_enable_redefine_cd
+    fi
+
+    if ! "$1" "$pa_mode_"; then
+        unset pa_mode_
+        return 1
     fi
 
     _PYVENV_AUTO_ACTIVATE_ENABLED=1
@@ -1331,7 +1348,7 @@ pyvenv_setup_venv_file_path() {
 
     if ! pa_venv_abs_path_="$(_pyvenv_activate_get_dir_abs_path "$pa_venv_path_")"; then
         _pyvenv_activate_safe_echo "unable to get absolute path of '$pa_venv_path_'" >&2
-        unset pa_venv_path_ pa_proj_path_
+        unset pa_venv_path_ pa_proj_path_ pa_venv_abs_path_
         return 1
     fi
     pa_venv_path_="$pa_venv_abs_path_"
@@ -1349,7 +1366,7 @@ pyvenv_setup_venv_file_path() {
 
     if ! pa_proj_abs_path_="$(_pyvenv_activate_get_dir_abs_path "$pa_proj_path_")"; then
         _pyvenv_activate_safe_echo "unable to get absolute path of '$pa_proj_path_'" >&2
-        unset pa_venv_path_ pa_proj_path_
+        unset pa_venv_path_ pa_proj_path_ pa_proj_abs_path_
         return 1
     fi
     pa_proj_path_="$pa_proj_abs_path_"
@@ -1366,8 +1383,11 @@ pyvenv_setup_venv_file_path() {
     fi
 
     # Write venv file path with right perms.
-    _pyvenv_activate_safe_echo "$pa_venv_path_" > "$pa_venv_file_" || return 1
-    chmod 400 "$pa_venv_file_" || return 1
+    if ! _pyvenv_activate_safe_echo "$pa_venv_path_" > "$pa_venv_file_" \
+    || ! chmod 400 "$pa_venv_file_"; then
+        unset pa_venv_path_ pa_proj_path_ pa_venv_file_
+        return 1
+    fi
 
     # Set auto activate if it is enabled, there is a virtual env activated and
     # if we are in the project.
