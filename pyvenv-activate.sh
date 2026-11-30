@@ -277,7 +277,9 @@ EOF
 #   python_exec: string: the path to the python executable to use.
 #   value: string: the base64 value to decode.
 # Outputs:
-#   The decoded value.
+#   The decoded value, followed by the character "x". Command substitution
+#   strips the trailing newlines, so the caller removes the "x" after the
+#   substitution to keep them.
 _pyvenv_activate_pipenv_dotenv_decode_value() {
     "$1" - "$2" <<EOF
 $_PYVENV_ACTIVATE_PYTHON_PRELUDE
@@ -287,7 +289,7 @@ from base64 import b64decode
 v = sys_argv[1]
 if not isinstance(v, bytes):
     v = v.encode('utf-8')
-print(b64decode(v).decode('utf-8'))
+sys.stdout.write(b64decode(v).decode('utf-8') + 'x')
 EOF
 }
 
@@ -362,7 +364,9 @@ EOF
         # We will need to store it in order to restore it on unload.
         if eval "[ -n \"\${$pa_dotenv_key_+x}\" ]"; then
             # Get the existing value and encode it.
-            pa_existing_val_="$(eval "printf '%s' \"\$$pa_dotenv_key_\"")"
+            # Read the value without command substitution, which strips the
+            # trailing newlines. The key is a valid name, checked above.
+            eval "pa_existing_val_=\"\$$pa_dotenv_key_\""
             pa_existing_val_="$(_pyvenv_activate_pipenv_dotenv_encode_value \
                 "$pa_python_exec_" "$pa_existing_val_")" || return 1
 
@@ -399,6 +403,7 @@ ${pa_dotenv_key_}"
         # Decode the value.
         pa_dotenv_value_="$(_pyvenv_activate_pipenv_dotenv_decode_value \
             "$pa_python_exec_" "$pa_dotenv_value_")" || return 1
+        pa_dotenv_value_="${pa_dotenv_value_%x}"
 
         # Export the value in the current environment.
         export "$pa_dotenv_key_=$pa_dotenv_value_" || return 1
@@ -771,6 +776,7 @@ EOF
             # Decode the value.
             pa_existing_val_="$(_pyvenv_activate_pipenv_dotenv_decode_value \
                 "$pa_python_exec_" "$pa_existing_val_")" || return 1
+            pa_existing_val_="${pa_existing_val_%x}"
 
             # Export the variable or set it as a simple shell variable
             # depending of the kind.

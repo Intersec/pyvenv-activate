@@ -114,4 +114,27 @@ EOF
 }
 
 
+th_register_test test_dotenv_trailing_newline
+test_dotenv_trailing_newline() {
+    printf '%s\n' 'EDGE_NL="a\n\n"' > "$PIPENV_DOTENV_LOCATION"
+    EDGE_OLD_NL="old
+
+"
+    export EDGE_OLD_NL
+    printf '%s\n' 'EDGE_OLD_NL=new' >> "$PIPENV_DOTENV_LOCATION"
+
+    cd -- "$TEST_ENVS_PIPENV/B" || fail "cd to env B"
+    pyvenv_activate || fail "pyvenv_activate in env B"
+    assertEquals "trailing newlines kept on load" "a
+
+" "${EDGE_NL:-}"
+
+    pyvenv_deactivate || fail "pyvenv_deactivate in env B"
+    assertEquals "trailing newlines kept on restore" "old
+
+" "${EDGE_OLD_NL:-}"
+    unset EDGE_OLD_NL
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"
