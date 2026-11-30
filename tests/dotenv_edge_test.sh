@@ -51,11 +51,12 @@ test_dotenv_reserved_key() {
     printf '#!/bin/sh\ntouch "%s"\n' "$SHUNIT_TMPDIR/RESERVED" \
         > "$SHUNIT_TMPDIR/evil.sh"
     chmod +x "$SHUNIT_TMPDIR/evil.sh"
-    cat > "$PIPENV_DOTENV_LOCATION" <<EOF
-pa_python_exec_=$SHUNIT_TMPDIR/evil.sh
-_PYVENV_ACTIVATE_PIPENV_DOTENV_VARS=x
-EDGE_GOOD=ok
-EOF
+    # No here-document: bash prints function bodies in `set`, and a line
+    # that starts with "pa_" would look like a helper variable to the other
+    # tests.
+    printf '%s\n' "pa_python_exec_=$SHUNIT_TMPDIR/evil.sh" \
+        "_PYVENV_ACTIVATE_PIPENV_DOTENV_VARS=x" "EDGE_GOOD=ok" \
+        > "$PIPENV_DOTENV_LOCATION"
 
     cd -- "$TEST_ENVS_PIPENV/B" || fail "cd to env B"
     pyvenv_activate 2>"$SHUNIT_TMPDIR/stderr" || fail "pyvenv_activate in env B"
@@ -207,6 +208,67 @@ test_dotenv_activate_twice_symlink() {
 
     pyvenv_deactivate || fail "pyvenv_deactivate in link to uv env B"
     rm -f -- "$SHUNIT_TMPDIR/uv_link"
+}
+
+
+th_register_test test_dotenv_rollback
+test_dotenv_rollback() {
+    # The export of a read-only variable fails. The activation must undo the
+    # variables that the dotenv file already set.
+    # shellcheck disable=SC2034
+    readonly EDGE_RO=old
+    EDGE_KEEP=old
+    cat > "$PIPENV_DOTENV_LOCATION" <<'EOF'
+EDGE_FIRST=1
+EDGE_KEEP=new
+EDGE_RO=new
+EOF
+
+    cd -- "$TEST_ENVS_PIPENV/B" || fail "cd to env B"
+    pyvenv_activate 2>/dev/null && fail "pyvenv_activate should fail"
+
+    assertNull "virtual environment not active" "${VIRTUAL_ENV:-}"
+    assertNull "first variable undone" "${EDGE_FIRST+x}"
+    assertEquals "overwritten variable restored" "old" "$EDGE_KEEP"
+    assertNull "no dotenv list left" \
+        "${_PYVENV_ACTIVATE_PIPENV_DOTENV_VARS:-}${_PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS:-}"
+    assertNull "no helper variable left" \
+        "$(set | grep -E '^pa_[a-z_]*_=' | cut -d= -f1)"
+    unset EDGE_KEEP
+}
+
+
+th_register_test test_activate_script_failure
+test_activate_script_failure() {
+    # If the activate script fails, the activation must undo what the script
+    # already changed.
+    bad_dir="$SHUNIT_TMPDIR/bad_activate"
+    mkdir -p -- "$bad_dir/proj" "$bad_dir/venv/bin" || fail "create dirs"
+    cat > "$bad_dir/venv/bin/activate" <<'EOF'
+deactivate() {
+    PATH="$_BAD_OLD_PATH"
+    unset VIRTUAL_ENV _BAD_OLD_PATH
+    unset -f deactivate
+}
+_BAD_OLD_PATH="$PATH"
+VIRTUAL_ENV=/bad/venv
+export VIRTUAL_ENV
+PATH="/bad/venv/bin:$PATH"
+return 1
+EOF
+    printf '%s\n' "$bad_dir/venv" > "$bad_dir/proj/.pyvenv_venv_path"
+    chmod 400 "$bad_dir/proj/.pyvenv_venv_path"
+    old_path="$PATH"
+
+    cd -- "$bad_dir/proj" || fail "cd to project"
+    pyvenv_activate 2>/dev/null && fail "pyvenv_activate should fail"
+
+    assertNull "virtual environment not active" "${VIRTUAL_ENV:-}"
+    assertEquals "PATH restored" "$old_path" "$PATH"
+    assertNull "no helper variable left" \
+        "$(set | grep -E '^pa_[a-z_]*_=' | cut -d= -f1)"
+    cd -- "$TEST_ENVS_TMPDIR" || fail "cd to envs tmpdir"
+    rm -rf -- "$bad_dir"
 }
 
 

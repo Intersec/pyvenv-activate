@@ -326,14 +326,14 @@ _pyvenv_activate_pipenv_load_dotenv() {
     pa_python_exec_="$(_pyvenv_activate_get_pipenv_python_exec)"
     if [ -z "$pa_python_exec_" ]; then
         _pyvenv_activate_safe_echo "unable to find python executable" >&2
+        unset pa_dotenv_file_ pa_python_exec_
         return 1
     fi
 
-    # Will contains the list of variables set by the dotenv file.
-    pa_dotenv_vars_=""
-
-    # Will contains the list of existing environment variables
-    pa_dotenv_existing_vals_=""
+    # The global lists grow with each variable that changes. So if a step
+    # fails, _pyvenv_deactivate_pipenv_unload_dotenv() can undo the variables
+    # already set.
+    pa_res_=0
 
     # Read variables line by lines.
     # Since the values are encoded, we are sure that each line corresponds to
@@ -367,13 +367,17 @@ EOF
 
         # Key already exists in shell environment.
         # We will need to store it in order to restore it on unload.
+        pa_existing_line_=
         if eval "[ -n \"\${$pa_dotenv_key_+x}\" ]"; then
             # Get the existing value and encode it.
             # Read the value without command substitution, which strips the
             # trailing newlines. The key is a valid name, checked above.
             eval "pa_existing_val_=\"\$$pa_dotenv_key_\""
-            pa_existing_val_="$(_pyvenv_activate_pipenv_dotenv_encode_value \
-                "$pa_python_exec_" "$pa_existing_val_")" || return 1
+            if ! pa_existing_val_="$(_pyvenv_activate_pipenv_dotenv_encode_value \
+                "$pa_python_exec_" "$pa_existing_val_")"; then
+                pa_res_=1
+                break
+            fi
 
             # Get type of existing variable, if it is exported or not.
             # `ENVIRON` of awk holds only the exported variables. A child
@@ -389,45 +393,60 @@ EOF
             # Create the line to be inserted in the variable.
             pa_existing_line_="$(printf '%s %s %s' "$pa_existing_kind_" \
                 "$pa_dotenv_key_" "$pa_existing_val_")"
-
-            if [ -z "$pa_dotenv_existing_vals_" ]; then
-                pa_dotenv_existing_vals_="$pa_existing_line_"
-            else
-                pa_dotenv_existing_vals_="$pa_dotenv_existing_vals_
-$pa_existing_line_"
-            fi
-
-            unset pa_existing_val_ pa_existing_kind_ pa_existing_line_
-        fi
-
-        # Add the key to the list of variables.
-        if [ -z "$pa_dotenv_vars_" ]; then
-            pa_dotenv_vars_="${pa_dotenv_key_}"
-        else
-            pa_dotenv_vars_="${pa_dotenv_vars_}
-${pa_dotenv_key_}"
         fi
 
         # Decode the value.
-        pa_dotenv_value_="$(_pyvenv_activate_pipenv_dotenv_decode_value \
-            "$pa_python_exec_" "$pa_dotenv_value_")" || return 1
+        if ! pa_dotenv_value_="$(_pyvenv_activate_pipenv_dotenv_decode_value \
+            "$pa_python_exec_" "$pa_dotenv_value_")"; then
+            pa_res_=1
+            break
+        fi
         pa_dotenv_value_="${pa_dotenv_value_%x}"
 
-        # Export the value in the current environment.
-        export "$pa_dotenv_key_=$pa_dotenv_value_" || return 1
+        # Export the value in the current environment. A failed export of a
+        # read-only variable stops a non-interactive dash, and `command
+        # export` finds no external command in zsh. So try the assignment in
+        # a subshell first: it fails on a read-only variable.
+        if ! ( eval "$pa_dotenv_key_=" ) 2>/dev/null \
+        || ! export "$pa_dotenv_key_=$pa_dotenv_value_"; then
+            pa_res_=1
+            break
+        fi
+
+        # Add the variable to the global lists only after the export. A
+        # variable that did not change must not be unset or restored: unset
+        # on a read-only variable also stops a non-interactive shell.
+        if [ -n "$pa_existing_line_" ]; then
+            if [ -z "$_PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS" ]; then
+                _PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS="$pa_existing_line_"
+            else
+                _PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS="$_PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS
+$pa_existing_line_"
+            fi
+        fi
+
+        if [ -z "$_PYVENV_ACTIVATE_PIPENV_DOTENV_VARS" ]; then
+            _PYVENV_ACTIVATE_PIPENV_DOTENV_VARS="${pa_dotenv_key_}"
+        else
+            _PYVENV_ACTIVATE_PIPENV_DOTENV_VARS="${_PYVENV_ACTIVATE_PIPENV_DOTENV_VARS}
+${pa_dotenv_key_}"
+        fi
+
+        unset pa_existing_val_ pa_existing_kind_ pa_existing_line_
     done <<EOF
 $(_pyvenv_activate_get_dotenv_variables "$pa_python_exec_" "$pa_dotenv_file_")
 EOF
 
-    # Set the list of variables to global variable.
-    _PYVENV_ACTIVATE_PIPENV_DOTENV_VARS="$pa_dotenv_vars_"
+    unset pa_dotenv_file_ pa_python_exec_ pa_dotenv_line_ \
+        pa_dotenv_key_ pa_dotenv_value_ pa_existing_val_ pa_existing_kind_ \
+        pa_existing_line_
 
-    # Set the list of existing values to global variable.
-    _PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS="$pa_dotenv_existing_vals_"
-
-    unset pa_dotenv_file_ pa_python_exec_ pa_dotenv_vars_ pa_dotenv_line_ \
-        pa_dotenv_key_ pa_dotenv_value_ pa_current_val_ \
-        pa_dotenv_existing_vals_
+    if [ "$pa_res_" = 0 ]; then
+        unset pa_res_
+        return 0
+    fi
+    unset pa_res_
+    return 1
 }
 
 # Find project directory containing a Python virtual environment file.
@@ -732,14 +751,23 @@ _pyvenv_activate_proj() {
     fi
 
     if [ "$pa_proj_type_" = "pipenv" ]; then
-        _pyvenv_activate_pipenv_load_dotenv "${pa_proj_file_%/*}" || return 1
+        if ! _pyvenv_activate_pipenv_load_dotenv "${pa_proj_file_%/*}"; then
+            # Undo the variables that the dotenv file already set.
+            _pyvenv_deactivate_pipenv_unload_dotenv
+            unset pa_proj_file_ pa_proj_type_ pa_venv_dir_
+            return 1
+        fi
         export PIPENV_ACTIVE=1
     elif [ "$pa_proj_type_" = "poetry" ]; then
         export POETRY_ACTIVE=1
     fi
 
     # shellcheck disable=SC1090,SC1091
-    . "$pa_venv_dir_/bin/activate" || return 1
+    if ! . "$pa_venv_dir_/bin/activate"; then
+        unset pa_proj_file_ pa_proj_type_ pa_venv_dir_
+        pyvenv_deactivate
+        return 1
+    fi
 
     unset pa_proj_file_ pa_proj_type_ pa_venv_dir_
     return 0
@@ -779,20 +807,28 @@ EOF
     if [ -n "$_PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS" ]; then
         pa_python_exec_="$(_pyvenv_activate_get_pipenv_python_exec)"
         if [ -z "$pa_python_exec_" ]; then
+            # Keep the list, so that a later call can restore the values.
             _pyvenv_activate_safe_echo "unable to find python executable" >&2
+            unset pa_python_exec_
             return 1
         fi
 
+        pa_res_=0
+
         # Read $_PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS line by line.
         while IFS= read -r pa_existing_line_; do
-            # Split line by  '.
+            # Split the line on spaces: kind, key and encoded value.
             IFS=" " read -r pa_existing_kind_ pa_existing_key_ pa_existing_val_ <<EOF
 $pa_existing_line_
 EOF
 
-            # Decode the value.
-            pa_existing_val_="$(_pyvenv_activate_pipenv_dotenv_decode_value \
-                "$pa_python_exec_" "$pa_existing_val_")" || return 1
+            # Decode the value. If it fails, restore the other variables.
+            if ! pa_existing_val_="$(_pyvenv_activate_pipenv_dotenv_decode_value \
+                "$pa_python_exec_" "$pa_existing_val_")"; then
+                _pyvenv_activate_safe_echo "unable to restore '$pa_existing_key_'" >&2
+                pa_res_=1
+                continue
+            fi
             pa_existing_val_="${pa_existing_val_%x}"
 
             # Export the variable or set it as a simple shell variable
@@ -806,9 +842,17 @@ EOF
 $_PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS
 EOF
 
-        unset pa_existing_line_ pa_existing_kind_ pa_existing_key_ \
+        unset pa_python_exec_ pa_existing_line_ pa_existing_kind_ \
+            pa_existing_key_ pa_existing_val_ \
             _PYVENV_ACTIVATE_PIPENV_DOTENV_EXISTING_VALS
+
+        if [ "$pa_res_" != 0 ]; then
+            unset pa_res_
+            return 1
+        fi
+        unset pa_res_
     fi
+    return 0
 }
 
 # Deactivate python virtual environment in the current shell.
