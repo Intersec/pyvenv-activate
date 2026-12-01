@@ -218,6 +218,12 @@ th_oneTimeSetUp() {
         mkdir -- "$TEST_ENVS_TMPDIR" || return 1
     fi
 
+    # The tests compare the paths that Pipenv returns. Pipenv returns the
+    # physical path if it finds the Pipfile from the current directory, but
+    # the path as given in PIPENV_PIPFILE. On macOS, the temporary directory
+    # is under /var, which is a link to /private/var.
+    TEST_ENVS_TMPDIR="$(cd -P -- "$TEST_ENVS_TMPDIR" && pwd)" || return 1
+
     if ! [ -f "$TEST_ENVS_TMPDIR/.setup" ]; then
         th_setup_envs_tmpdir || return 1
     fi
