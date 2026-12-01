@@ -1156,10 +1156,13 @@ _pyvenv_auto_activate_enable_redefine_cd() {
         return 1
     fi
 
-    # shellcheck disable=SC2329
+    # Return the status of cd, not of the activation: the directory changes
+    # even if the activation fails, and `cd dir && cmd` must run cmd.
+    # shellcheck disable=SC2317,SC2329
     cd() {
-        # shellcheck disable=SC2317
-        _pyvenv_activate_builtin_cd "$@" && pyvenv_auto_activate_check_proj
+        _pyvenv_activate_builtin_cd "$@" || return
+        pyvenv_auto_activate_check_proj
+        return 0
     }
 
     return 0

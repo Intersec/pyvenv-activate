@@ -19,4 +19,30 @@ test_enable_bad_mode() {
 }
 
 
+th_register_test test_redefine_cd_status
+test_redefine_cd_status() {
+    # A uv project whose activate script fails: the activation fails.
+    mkdir -p -- "$SHUNIT_TMPDIR/badenv/.venv/bin" || fail "create directory"
+    touch -- "$SHUNIT_TMPDIR/badenv/uv.lock" || fail "create uv.lock"
+    printf '%s\n' 'return 1' > "$SHUNIT_TMPDIR/badenv/.venv/bin/activate"
+
+    th_auto_activate_redefine_cd_enable || fail "enable auto activate"
+
+    cd_status=0
+    cd -- "$SHUNIT_TMPDIR/badenv" 2>/dev/null || cd_status=$?
+    assertEquals "cd returns 0 when the activation fails" 0 "$cd_status"
+    assertEquals "directory changed" \
+        "$(_pyvenv_activate_get_dir_abs_path "$SHUNIT_TMPDIR/badenv")" \
+        "$(pwd -P)"
+
+    cd_status=0
+    cd -- "$SHUNIT_TMPDIR/nonexistent" 2>/dev/null || cd_status=$?
+    assertNotEquals "cd returns the error of cd" 0 "$cd_status"
+
+    cd -- "$TEST_ENVS_TMPDIR" || fail "cd to envs tmpdir"
+    th_auto_activate_redefine_cd_disable || fail "disable auto activate"
+    rm -rf -- "$SHUNIT_TMPDIR/badenv"
+}
+
+
 . "$TEST_DIR/shunit2/shunit2"
