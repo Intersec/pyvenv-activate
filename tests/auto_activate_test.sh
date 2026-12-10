@@ -127,16 +127,56 @@ test_disable_forgets_project() {
 
 th_register_test test_enable_in_project
 test_enable_in_project() {
-    # A shell that starts in a project activates it when the auto
-    # activation is enabled, also in chpwd mode.
+    # A shell that starts in a project activates it, also in chpwd mode.
+    # The Bash hooks activate it at the first prompt, and the other shells
+    # when the auto activation is enabled.
     cd -- "$TEST_ENVS_UV/A" || fail "cd to env A"
     pyvenv_auto_activate_enable chpwd || fail "enable auto activate"
-    assertEquals "env A active after enable" \
+    if [ -n "${BASH_VERSION:-}" ]; then
+        assertNull "env A inactive before the first prompt" \
+            "${VIRTUAL_ENV:-}"
+        th_auto_activate_bash_cd . || fail "first prompt in env A"
+    fi
+    assertEquals "env A active" \
         "$(_pyvenv_activate_get_dir_abs_path "$TEST_ENVS_UV/A/.venv")" \
         "$(_pyvenv_activate_get_dir_abs_path "${VIRTUAL_ENV:-/}")"
 
     pyvenv_auto_activate_disable || fail "disable auto activate"
     pyvenv_deactivate || fail "pyvenv_deactivate env A"
+}
+
+
+if [ -n "${BASH_VERSION:-}" ] || [ -n "${ZSH_VERSION:-}" ]; then
+    th_register_test test_enable_keeps_startup_path
+fi
+test_enable_keeps_startup_path() {
+    # A startup file can add to PATH after the enable. Leaving the project
+    # must keep that entry.
+    if [ -n "${BASH_VERSION:-}" ]; then
+        prompt_cd=th_auto_activate_bash_cd
+    else
+        prompt_cd=th_auto_activate_zsh_cd
+    fi
+    startup_bin="$SHUNIT_TMPDIR/startup_bin"
+
+    cd -- "$TEST_ENVS_UV/A" || fail "cd to env A"
+    pyvenv_auto_activate_enable prompt || fail "enable auto activate"
+    PATH="$startup_bin:$PATH"
+
+    $prompt_cd . || fail "first prompt in env A"
+    assertEquals "env A active at the first prompt" \
+        "$(_pyvenv_activate_get_dir_abs_path "$TEST_ENVS_UV/A/.venv")" \
+        "$(_pyvenv_activate_get_dir_abs_path "${VIRTUAL_ENV:-/}")"
+
+    $prompt_cd -- "$TEST_ENVS_TMPDIR" || fail "cd to envs tmpdir"
+    assertNull "env A inactive after leaving" "${VIRTUAL_ENV:-}"
+    case ":$PATH:" in
+        *":$startup_bin:"*) ;;
+        *) fail "PATH lost the entry of the startup file" ;;
+    esac
+
+    pyvenv_auto_activate_disable || fail "disable auto activate"
+    PATH="${PATH#"$startup_bin:"}"
 }
 
 
