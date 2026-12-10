@@ -1326,10 +1326,16 @@ pyvenv_auto_activate_enable() {
 
     _PYVENV_AUTO_ACTIVATE_ENABLED=1
 
-    # The chpwd hook and the redefined cd run only on the next change of
-    # directory. Check the current directory now, for a shell that starts
-    # in a project. A failed activation does not make the enable fail.
-    pyvenv_auto_activate_check_proj || :
+    # The Bash hooks and the precmd hook of Zsh check at the first prompt,
+    # after the startup files. An activation before that would save the PATH
+    # of this moment, so leaving the project would remove what the startup
+    # files add to PATH. The chpwd hook of Zsh and the redefined cd run only
+    # on the next change of directory: check now, for a shell that starts in
+    # a project. A failed activation does not make the enable fail.
+    if [ -z "$BASH_VERSION" ] \
+    && { [ -z "$ZSH_VERSION" ] || [ "$pa_mode_" = "chpwd" ]; }; then
+        pyvenv_auto_activate_check_proj || :
+    fi
 
     unset pa_mode_
     return 0

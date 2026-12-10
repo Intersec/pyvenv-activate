@@ -323,7 +323,7 @@ Example:
 pyvenv_auto_activate_enable chpwd
 ```
 
-`pyvenv_auto_activate_enable` also checks the current directory, so a shell that starts in a project activates it.
+A shell that starts in a project activates it. In Bash, and in the `prompt` mode of Zsh, the check runs at the first prompt, after the startup files. In the other cases, `pyvenv_auto_activate_enable` checks the current directory.
 
 ## Configuration
 
