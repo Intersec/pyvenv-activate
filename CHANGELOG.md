@@ -1,5 +1,10 @@
 # Change log
 
+## [4.1] - 2026-12-16
+
+Fixes:
+- In Bash, and in the `prompt` mode of Zsh, a shell that starts in a project activates it at the first prompt, after the startup files. Leaving the project no longer removes from `PATH` what the startup files add.
+
 ## [4.0] - 2026-11-30
 
 Breaking change:
