@@ -7,7 +7,7 @@
 # shellcheck disable=SC2034
 
 # The version of pyvenv-activate.
-PYVENV_ACTIVATE_VERSION=4.0
+PYVENV_ACTIVATE_VERSION=4.1
 
 # The file name used to store the path of the virtual environment when using
 # venv projects.
